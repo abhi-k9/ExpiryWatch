@@ -49,8 +49,12 @@ interface ItemDao {
     @Update
     suspend fun update(item: ItemEntity)
 
-    @Query("UPDATE items SET status = :status, finished_date = :finishedDate WHERE id = :id")
-    suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?)
+    // A late notification or a second tap must not replace an already recorded outcome and date.
+    @Query(
+        "UPDATE items SET status = :status, finished_date = :finishedDate WHERE id = :id " +
+            "AND status != :status AND (status = 'ACTIVE' OR :status = 'ACTIVE')",
+    )
+    suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Int
 
     @Query("UPDATE items SET group_id = :groupId WHERE id IN (:ids)")
     suspend fun setGroup(ids: List<Long>, groupId: Long?)

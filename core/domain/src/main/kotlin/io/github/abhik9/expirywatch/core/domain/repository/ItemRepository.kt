@@ -25,7 +25,8 @@ interface ItemRepository {
     /** Saves all of [items] like [upsert], or none of them if one fails. Returns their ids in order. */
     suspend fun upsertAll(items: List<Item>): List<Long>
 
-    suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?)
+    /** Moves between stock and history. Returns false if the item is missing or already on that side. */
+    suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean
 
     /**
      * Leaves the items out of reminders until [until] (see [Item.remindersSnoozedUntil]), or

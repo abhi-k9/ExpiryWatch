@@ -45,9 +45,10 @@ internal class RoomItemRepository @Inject constructor(
     override suspend fun upsertAll(items: List<Item>): List<Long> =
         database.withTransaction { items.map { upsert(it) } }
 
-    override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?) {
-        itemDao.updateStatus(id, status, finishedDate)
-        log.record { "items: #$id is now $status" }
+    override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean {
+        val changed = itemDao.updateStatus(id, status, finishedDate) != 0
+        if (changed) log.record { "items: #$id is now $status" }
+        return changed
     }
 
     override suspend fun moveToGroup(ids: Collection<Long>, groupId: Long?) {

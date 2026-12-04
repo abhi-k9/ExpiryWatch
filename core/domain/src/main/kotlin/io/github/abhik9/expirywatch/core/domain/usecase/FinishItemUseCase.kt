@@ -11,9 +11,9 @@ class FinishItemUseCase @Inject constructor(
     private val itemRepository: ItemRepository,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(itemId: Long, outcome: ItemStatus) {
+    suspend operator fun invoke(itemId: Long, outcome: ItemStatus): Boolean {
         require(outcome != ItemStatus.ACTIVE) { "Use RestoreItemUseCase to make an item active again" }
-        itemRepository.updateStatus(itemId, outcome, finishedDate = LocalDate.now(clock))
+        return itemRepository.updateStatus(itemId, outcome, finishedDate = LocalDate.now(clock))
     }
 }
 

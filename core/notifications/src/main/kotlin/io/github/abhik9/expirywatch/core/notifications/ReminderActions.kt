@@ -59,7 +59,8 @@ class ReminderActions @Inject internal constructor(
     }
 
     private suspend fun snooze(itemId: Long) {
-        itemRepository.observeItem(itemId).first()?.let { snoozeReminders(listOf(it), snoozeEnd()) }
+        itemRepository.observeItem(itemId).first()?.takeIf { it.status == ItemStatus.ACTIVE }
+            ?.let { snoozeReminders(listOf(it), snoozeEnd()) }
         notifier.cancelItemReminder(itemId)
         log.record { "reminder action: item $itemId snoozed" }
     }

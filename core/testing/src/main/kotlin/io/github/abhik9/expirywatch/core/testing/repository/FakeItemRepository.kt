@@ -51,10 +51,13 @@ class FakeItemRepository(
 
     override suspend fun upsertAll(items: List<Item>): List<Long> = items.map { upsert(it) }
 
-    override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?) {
-        items.update { all ->
-            val item = all[id] ?: return@update all
-            all + (id to item.copy(status = status, finishedDate = finishedDate))
+    override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean {
+        while (true) {
+            val all = items.value
+            val item = all[id] ?: return false
+            if ((item.status == ItemStatus.ACTIVE) == (status == ItemStatus.ACTIVE)) return false
+            val updated = all + (id to item.copy(status = status, finishedDate = finishedDate))
+            if (items.compareAndSet(all, updated)) return true
         }
     }
 

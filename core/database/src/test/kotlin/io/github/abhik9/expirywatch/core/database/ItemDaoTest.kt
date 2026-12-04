@@ -120,6 +120,7 @@ class ItemDaoTest {
 
         database.itemDao().updateStatus(id, ItemStatus.CONSUMED, today)
 
+        assertEquals(0, database.itemDao().updateStatus(id, ItemStatus.WASTED, today.plusDays(1)))
         assertEquals(emptyList(), database.itemDao().getActive())
         val updated = database.itemDao().getAll().single()
         assertEquals(ItemStatus.CONSUMED, updated.status)

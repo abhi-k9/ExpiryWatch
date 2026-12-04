@@ -308,8 +308,7 @@ class ItemsViewModel @AssistedInject constructor(
 
     fun finish(item: Item, outcome: ItemStatus) {
         viewModelScope.launch {
-            finishItem(item.id, outcome)
-            _events.send(ItemsEvent.ItemFinished(item, outcome))
+            if (finishItem(item.id, outcome)) _events.send(ItemsEvent.ItemFinished(item, outcome))
         }
     }
 
