@@ -327,8 +327,9 @@ internal fun EditorScreen(
                     label = stringResource(R.string.feature_editor_category),
                     selectedText = selectedCategory?.let { "${it.emoji} ${it.name}" },
                     noneText = stringResource(R.string.feature_editor_none),
-                    options = labels.categories.sortedBy { it.name.lowercase() }
-                        .map { it.id to "${it.emoji} ${it.name}" },
+                    options = remember(labels.categories) {
+                        labels.categories.sortedBy { it.name.lowercase() }.map { it.id to "${it.emoji} ${it.name}" }
+                    },
                     onSelect = { id -> onFormChange { it.copy(categoryId = id) } },
                     modifier = Modifier.weight(1f),
                     addText = stringResource(R.string.feature_editor_new_category),
@@ -338,8 +339,9 @@ internal fun EditorScreen(
                     label = stringResource(R.string.feature_editor_location),
                     selectedText = selectedLocation?.let { "${it.emoji} ${it.name}" },
                     noneText = stringResource(R.string.feature_editor_none),
-                    options = labels.locations.sortedBy { it.name.lowercase() }
-                        .map { it.id to "${it.emoji} ${it.name}" },
+                    options = remember(labels.locations) {
+                        labels.locations.sortedBy { it.name.lowercase() }.map { it.id to "${it.emoji} ${it.name}" }
+                    },
                     onSelect = { id -> onFormChange { it.copy(locationId = id) } },
                     modifier = Modifier.weight(1f),
                     addText = stringResource(R.string.feature_editor_new_location),
@@ -365,8 +367,9 @@ internal fun EditorScreen(
                 label = stringResource(R.string.feature_editor_group),
                 selectedText = selectedGroup?.let { "${it.emoji} ${it.name}" },
                 noneText = stringResource(R.string.feature_editor_no_group),
-                options = labels.groups.sortedBy { it.name.lowercase() }
-                    .map { it.id to "${it.emoji} ${it.name}" },
+                options = remember(labels.groups) {
+                    labels.groups.sortedBy { it.name.lowercase() }.map { it.id to "${it.emoji} ${it.name}" }
+                },
                 onSelect = { id -> onFormChange { it.copy(groupId = id) } },
                 modifier = Modifier.fillMaxWidth(),
                 addText = stringResource(R.string.feature_editor_new_group),
