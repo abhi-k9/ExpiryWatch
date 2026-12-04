@@ -60,8 +60,7 @@ class ItemsScreenTest {
         composeRule.onNodeWithText("Search items").assertDoesNotExist()
     }
 
-    private fun showItems() {
-        val viewModel = fixture.viewModel()
+    private fun showItems(viewModel: ItemsViewModel = fixture.viewModel()) {
         composeRule.setContent {
             ItemsRoute(
                 onItemClick = {},
@@ -131,6 +130,24 @@ class ItemsScreenTest {
 
         assertEquals(milk, runBlocking { fixture.items.observeItem(1).first() })
         composeRule.onNodeWithText("Milk").assertExists()
+    }
+
+    @Test
+    fun aSecondFinishReplacesTheFirstUndoPrompt() {
+        val viewModel = fixture.viewModel()
+        val (milk, yogurt) = fixture.items.currentItems
+        showItems(viewModel)
+
+        composeRule.runOnIdle { viewModel.finish(milk, ItemStatus.CONSUMED) }
+        composeRule.onNodeWithText("Milk marked as used up").assertExists()
+        composeRule.runOnIdle { viewModel.finish(yogurt, ItemStatus.WASTED) }
+        composeRule.onNodeWithText("Yogurt marked as thrown away").assertExists()
+        composeRule.onNodeWithText("Milk marked as used up").assertDoesNotExist()
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(milk.id), runBlocking { fixture.items.observeHistory().first().map { it.id } })
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
     }
 
     @Test

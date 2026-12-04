@@ -27,6 +27,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -75,6 +76,8 @@ import io.github.abhik9.expirywatch.core.ui.label
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ItemsRoute(
@@ -95,68 +98,76 @@ internal fun ItemsRoute(
     val resources by rememberUpdatedState(LocalResources.current)
 
     LaunchedEffect(viewModel) {
+        var finishPrompt: Job? = null
         viewModel.events.collect { event ->
-            when (event) {
-                is ItemsEvent.ItemFinished -> {
-                    val messageRes = when (event.outcome) {
-                        ItemStatus.WASTED -> R.string.feature_items_marked_wasted
-                        else -> R.string.feature_items_marked_consumed
-                    }
-                    val message = resources.getString(messageRes, event.item.name)
-                    val result = snackbarHostState.showSnackbar(
-                        message = message,
-                        actionLabel = resources.getString(R.string.feature_items_undo),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoFinish(event.item)
-                }
-
-                is ItemsEvent.ItemDeleted -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = resources.getString(R.string.feature_items_deleted, event.item.name),
-                        actionLabel = resources.getString(R.string.feature_items_undo),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(event.item)
-                }
-
-                is ItemsEvent.PutOnShoppingList -> {
-                    val names = event.added.names
-                    val listName = event.added.list.name
-                    val message = names.singleOrNull()
-                        ?.let { resources.getString(R.string.feature_items_added_to_list, it, listName) }
-                        ?: resources.getQuantityString(
-                            R.plurals.feature_items_added_many_to_list,
-                            names.size,
-                            names.size,
-                            listName,
+            // Retire only the previous finish prompt. Other actions, including undoing a deletion,
+            // keep their turn in the host. History can restore every earlier finished item.
+            finishPrompt?.cancel()
+            val feedback = launch {
+                when (event) {
+                    is ItemsEvent.ItemFinished -> {
+                        val messageRes = when (event.outcome) {
+                            ItemStatus.WASTED -> R.string.feature_items_marked_wasted
+                            else -> R.string.feature_items_marked_consumed
+                        }
+                        val message = resources.getString(messageRes, event.item.name)
+                        val result = snackbarHostState.showSnackbar(
+                            message = message,
+                            actionLabel = resources.getString(R.string.feature_items_undo),
+                            withDismissAction = true,
+                            duration = SnackbarDuration.Long,
                         )
-                    val result = snackbarHostState.showSnackbar(
-                        message = message,
-                        actionLabel = resources.getString(R.string.feature_items_show_list),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) onOpenShoppingList()
-                }
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoFinish(event.item)
+                    }
 
-                is ItemsEvent.RemindersSnoozed -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = resources.snoozedMessage(event.before, event.until),
-                        actionLabel = resources.getString(R.string.feature_items_undo),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoSnooze(event.before)
-                }
+                    is ItemsEvent.ItemDeleted -> {
+                        val result = snackbarHostState.showSnackbar(
+                            message = resources.getString(R.string.feature_items_deleted, event.item.name),
+                            actionLabel = resources.getString(R.string.feature_items_undo),
+                            withDismissAction = true,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(event.item)
+                    }
 
-                is ItemsEvent.MovedToGroup -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = resources.movedMessage(event.before, event.group),
-                        actionLabel = resources.getString(R.string.feature_items_undo),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoMove(event.before)
+                    is ItemsEvent.PutOnShoppingList -> {
+                        val names = event.added.names
+                        val listName = event.added.list.name
+                        val message = names.singleOrNull()
+                            ?.let { resources.getString(R.string.feature_items_added_to_list, it, listName) }
+                            ?: resources.getQuantityString(
+                                R.plurals.feature_items_added_many_to_list,
+                                names.size,
+                                names.size,
+                                listName,
+                            )
+                        val result = snackbarHostState.showSnackbar(
+                            message = message,
+                            actionLabel = resources.getString(R.string.feature_items_show_list),
+                            withDismissAction = true,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) onOpenShoppingList()
+                    }
+
+                    is ItemsEvent.RemindersSnoozed -> {
+                        val result = snackbarHostState.showSnackbar(
+                            message = resources.snoozedMessage(event.before, event.until),
+                            actionLabel = resources.getString(R.string.feature_items_undo),
+                            withDismissAction = true,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoSnooze(event.before)
+                    }
+
+                    is ItemsEvent.MovedToGroup -> {
+                        val result = snackbarHostState.showSnackbar(
+                            message = resources.movedMessage(event.before, event.group),
+                            actionLabel = resources.getString(R.string.feature_items_undo),
+                            withDismissAction = true,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoMove(event.before)
+                    }
                 }
             }
+            finishPrompt = feedback.takeIf { event is ItemsEvent.ItemFinished }
         }
     }
 
