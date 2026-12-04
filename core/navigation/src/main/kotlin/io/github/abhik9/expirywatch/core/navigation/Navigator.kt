@@ -36,6 +36,7 @@ class Navigator(private val backStack: MutableList<NavKey>) {
     fun handleDeepLink(deepLink: DeepLink) {
         when (deepLink) {
             is DeepLink.Items -> resetTo(ItemsNavKey(deepLink.status))
+            is DeepLink.ItemActions -> resetTo(ItemsNavKey())
             is DeepLink.EditItem -> resetTo(ItemsNavKey(), EditorNavKey(itemId = deepLink.itemId))
             is DeepLink.AddItem -> resetTo(ItemsNavKey(), EditorNavKey(scanBarcode = deepLink.scanBarcode))
             DeepLink.Shopping -> resetTo(ItemsNavKey(), ShoppingNavKey)

@@ -14,6 +14,9 @@ sealed interface DeepLink {
     /** The item list, optionally filtered by [status]. */
     data class Items(val status: ExpiryStatus? = null) : DeepLink
 
+    /** The quick actions shown when an individual expiry reminder is tapped. */
+    data class ItemActions(val itemId: Long) : DeepLink
+
     /** The editor for an existing item. */
     data class EditItem(val itemId: Long) : DeepLink
 
@@ -32,6 +35,8 @@ sealed interface DeepLink {
             if (status != null) append("?$PARAM_STATUS=${status.toParam()}")
         }
 
+        is ItemActions -> "$SCHEME://$HOST_ITEMS/$itemId/$PATH_ACTIONS"
+
         is EditItem -> "$SCHEME://$HOST_ITEMS/$itemId"
 
         is AddItem -> if (scanBarcode) "$SCHEME://$HOST_ADD?$PARAM_SCAN=true" else "$SCHEME://$HOST_ADD"
@@ -46,6 +51,7 @@ sealed interface DeepLink {
         private const val HOST_ITEMS = "items"
         private const val HOST_ADD = "add"
         private const val HOST_SHOPPING = "shopping"
+        private const val PATH_ACTIONS = "actions"
         private const val PATH_ADD = "add"
         private const val PARAM_STATUS = "status"
         private const val PARAM_SCAN = "scan"
@@ -67,6 +73,7 @@ sealed interface DeepLink {
                 HOST_ITEMS -> when (pathSegments.size) {
                     0 -> Items(status = params[PARAM_STATUS]?.let(::statusFromParam))
                     1 -> pathSegments[0].toLongOrNull()?.let(::EditItem)
+                    2 -> pathSegments[0].toLongOrNull()?.takeIf { pathSegments[1] == PATH_ACTIONS }?.let(::ItemActions)
                     else -> null
                 }
 

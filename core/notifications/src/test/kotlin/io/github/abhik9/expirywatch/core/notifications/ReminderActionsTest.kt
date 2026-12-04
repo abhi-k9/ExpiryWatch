@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.test.core.app.ApplicationProvider
+import io.github.abhik9.expirywatch.core.common.navigation.DeepLink
 import io.github.abhik9.expirywatch.core.domain.usecase.FinishItemUseCase
 import io.github.abhik9.expirywatch.core.domain.usecase.GetExpirySummaryUseCase
 import io.github.abhik9.expirywatch.core.domain.usecase.ObserveTodayUseCase
@@ -71,7 +72,11 @@ class ReminderActionsTest {
 
         assertEquals(listOf("Milk", "Yogurt"), itemNotifications().sortedBy { it })
         assertEquals(1, summary().actions.size)
-        shown().filter { it.tag != null }.forEach { assertEquals(3, it.notification.actions.size) }
+        shown().filter { it.tag != null }.forEach {
+            assertEquals(3, it.notification.actions.size)
+            val uri = shadowOf(it.notification.contentIntent).savedIntent.dataString
+            assertEquals(DeepLink.ItemActions(it.id.toLong()).toUri(), uri)
+        }
     }
 
     @Test

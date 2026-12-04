@@ -173,7 +173,7 @@ class ExpiryNotifier @Inject constructor(
             .setContentText(ExpiryText.sentence(resources, entry.daysUntilExpiry))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(deepLinkPendingIntent(DeepLink.EditItem(id)))
+            .setContentIntent(deepLinkPendingIntent(DeepLink.ItemActions(id)))
             .addAction(action(R.string.core_notifications_used_up, ReminderActions.ACTION_USED_UP))
             .addAction(action(R.string.core_notifications_thrown_away, ReminderActions.ACTION_THROWN_AWAY))
             .addAction(action(R.string.core_notifications_snooze_item, ReminderActions.ACTION_SNOOZE))

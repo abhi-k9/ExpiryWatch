@@ -14,6 +14,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,14 +28,18 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.abhik9.expirywatch.core.common.navigation.DeepLink
+import io.github.abhik9.expirywatch.core.model.Item
+import io.github.abhik9.expirywatch.core.navigation.EditorNavKey
 import io.github.abhik9.expirywatch.core.navigation.ItemsNavKey
 import io.github.abhik9.expirywatch.core.navigation.Navigator
+import io.github.abhik9.expirywatch.core.notifications.ItemReminderAction
 import io.github.abhik9.expirywatch.feature.editor.navigation.editorEntry
 import io.github.abhik9.expirywatch.feature.insights.navigation.insightsEntry
 import io.github.abhik9.expirywatch.feature.items.navigation.itemsEntry
 import io.github.abhik9.expirywatch.feature.settings.navigation.settingsEntries
 import io.github.abhik9.expirywatch.feature.shopping.navigation.shoppingEntries
 import io.github.abhik9.expirywatch.navigation.TopLevelDestination
+import kotlinx.coroutines.flow.Flow
 
 /**
  * The app shell: an adaptive navigation bar (or rail on wide screens) around the screen on top
@@ -43,16 +48,36 @@ import io.github.abhik9.expirywatch.navigation.TopLevelDestination
 @Composable
 fun ExpiryWatchApp(
     remindersEnabled: Boolean,
+    observeReminderItem: (Long) -> Flow<Item?>,
+    onReminderAction: (Long, ItemReminderAction) -> Unit,
     pendingDeepLink: DeepLink?,
     onDeepLinkHandled: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(ItemsNavKey())
     val navigator = remember(backStack) { Navigator(backStack) }
 
+    var reminderItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(pendingDeepLink) {
         pendingDeepLink?.let {
+            reminderItemId = (it as? DeepLink.ItemActions)?.itemId
             navigator.handleDeepLink(it)
             onDeepLinkHandled()
+        }
+    }
+    reminderItemId?.let { id ->
+        key(id) {
+            ReminderItemSheet(
+                items = remember(id) { observeReminderItem(id) },
+                onAction = { action ->
+                    reminderItemId = null
+                    onReminderAction(id, action)
+                },
+                onEdit = {
+                    reminderItemId = null
+                    navigator.navigate(EditorNavKey(itemId = id))
+                },
+                onDismiss = { reminderItemId = null },
+            )
         }
     }
     if (remindersEnabled) NotificationPermissionRequest()

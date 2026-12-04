@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
             ExpiryWatchTheme(darkTheme = darkTheme, dynamicColor = settings.useDynamicColor) {
                 ExpiryWatchApp(
                     remindersEnabled = settings.remindersEnabled,
+                    observeReminderItem = viewModel::observeReminderItem,
+                    onReminderAction = viewModel::actOnReminder,
                     pendingDeepLink = pendingDeepLink,
                     onDeepLinkHandled = { pendingDeepLink = null },
                 )

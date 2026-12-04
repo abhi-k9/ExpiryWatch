@@ -13,8 +13,15 @@ import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
-/** What the buttons on the reminder notifications do; each brings the reminder up to date after. */
-internal class ReminderActions @Inject constructor(
+/** Single-item actions shared by the notification buttons and the in-app reminder sheet. */
+enum class ItemReminderAction(internal val action: String) {
+    USED_UP(ReminderActions.ACTION_USED_UP),
+    THROWN_AWAY(ReminderActions.ACTION_THROWN_AWAY),
+    SNOOZE(ReminderActions.ACTION_SNOOZE),
+}
+
+/** Updates inventory and quietly refreshes the notifications after a reminder action. */
+class ReminderActions @Inject internal constructor(
     private val settingsRepository: UserSettingsRepository,
     private val getExpirySummary: GetExpirySummaryUseCase,
     private val itemRepository: ItemRepository,
@@ -24,8 +31,10 @@ internal class ReminderActions @Inject constructor(
     private val clock: Clock,
     private val log: EventLog,
 ) {
+    suspend operator fun invoke(itemId: Long, action: ItemReminderAction) = invoke(action.action, itemId)
+
     /** Runs the [action] the user picked, for the item with [itemId] unless it's [ACTION_SNOOZE_ALL]. */
-    suspend operator fun invoke(action: String, itemId: Long?) {
+    internal suspend operator fun invoke(action: String, itemId: Long?) {
         when (action) {
             ACTION_SNOOZE_ALL -> snoozeAll()
             ACTION_USED_UP -> itemId?.let { finish(it, ItemStatus.CONSUMED) }
@@ -61,7 +70,7 @@ internal class ReminderActions @Inject constructor(
 
     private suspend fun currentSummary() = getExpirySummary().forReminder(settings().remindAboutExpired)
 
-    companion object {
+    internal companion object {
         const val ACTION_SNOOZE_ALL = "io.github.abhik9.expirywatch.action.SNOOZE_ALL"
         const val ACTION_USED_UP = "io.github.abhik9.expirywatch.action.USED_UP"
         const val ACTION_THROWN_AWAY = "io.github.abhik9.expirywatch.action.THROWN_AWAY"

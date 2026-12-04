@@ -10,4 +10,8 @@
     <string name="shortcut_scan">Scan barcode</string>
     <string name="shortcut_add">Add item</string>
     <string name="shortcut_shopping">Shopping list</string>
+    <string name="reminder_item_details">%1$s · Expiry %2$s</string>
+    <string name="reminder_item_unavailable">This item is no longer in stock.</string>
+    <string name="reminder_edit_item">Edit item</string>
+    <string name="reminder_close">Close</string>
 </resources>

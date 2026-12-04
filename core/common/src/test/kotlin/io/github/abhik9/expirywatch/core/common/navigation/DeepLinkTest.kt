@@ -14,6 +14,7 @@ class DeepLinkTest {
             DeepLink.Items(ExpiryStatus.EXPIRING_SOON),
             DeepLink.Items(ExpiryStatus.FRESH),
             DeepLink.EditItem(42),
+            DeepLink.ItemActions(42),
             DeepLink.AddItem(),
             DeepLink.AddItem(scanBarcode = true),
             DeepLink.Shopping,

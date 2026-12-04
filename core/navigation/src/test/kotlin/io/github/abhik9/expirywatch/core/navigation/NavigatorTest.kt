@@ -64,6 +64,9 @@ class NavigatorTest {
         navigator.handleDeepLink(DeepLink.AddItem(scanBarcode = true))
         assertEquals(listOf(ItemsNavKey(), EditorNavKey(scanBarcode = true)), backStack)
 
+        navigator.handleDeepLink(DeepLink.ItemActions(3))
+        assertEquals(listOf<NavKey>(ItemsNavKey()), backStack)
+
         navigator.handleDeepLink(DeepLink.Shopping)
         assertEquals(listOf(ItemsNavKey(), ShoppingNavKey), backStack)
 
