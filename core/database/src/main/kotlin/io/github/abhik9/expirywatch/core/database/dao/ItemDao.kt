@@ -26,6 +26,10 @@ interface ItemDao {
     fun observeFinished(since: LocalDate): Flow<List<PopulatedItem>>
 
     @Transaction
+    @Query("SELECT * FROM items WHERE status != 'ACTIVE' ORDER BY finished_date DESC, id DESC")
+    fun observeHistory(): Flow<List<PopulatedItem>>
+
+    @Transaction
     @Query("SELECT * FROM items WHERE id = :id")
     fun observe(id: Long): Flow<PopulatedItem?>
 

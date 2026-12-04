@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -52,13 +53,17 @@ import io.github.abhik9.expirywatch.core.ui.colors
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ItemsTopBar(
+    onOpenHistory: () -> Unit,
     sortOrder: ItemSortOrder,
     onSortOrderChange: (ItemSortOrder) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     TopAppBar(
         title = { Text(stringResource(R.string.feature_items_title)) },
-        actions = { SortMenu(sortOrder, onSortOrderChange) },
+        actions = {
+            TextButton(onClick = onOpenHistory) { Text(stringResource(R.string.feature_items_history)) }
+            SortMenu(sortOrder, onSortOrderChange)
+        },
         scrollBehavior = scrollBehavior,
     )
 }

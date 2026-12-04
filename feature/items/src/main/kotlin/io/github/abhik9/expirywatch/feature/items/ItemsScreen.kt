@@ -85,9 +85,6 @@ internal fun ItemsRoute(
     onOpenSettings: () -> Unit,
     viewModel: ItemsViewModel,
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val groups by viewModel.groups.collectAsStateWithLifecycle()
-    val reminderProblems by viewModel.reminderProblems.collectAsStateWithLifecycle()
     // The user may change what the system allows while away, e.g. put the app to sleep.
     LifecycleResumeEffect(viewModel) {
         viewModel.recheckReminders()
@@ -163,8 +160,24 @@ internal fun ItemsRoute(
         }
     }
 
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    if (showHistory) {
+        val history by viewModel.history.collectAsStateWithLifecycle(initialValue = null)
+        ItemHistoryScreen(
+            items = history,
+            snackbarHostState = snackbarHostState,
+            onBack = { showHistory = false },
+            onAdd = { viewModel.addToShoppingList(listOf(it)) },
+            onRestore = viewModel::undoFinish,
+        )
+        return
+    }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val reminderProblems by viewModel.reminderProblems.collectAsStateWithLifecycle()
     ItemsScreen(
         uiState = uiState,
+        onOpenHistory = { showHistory = true },
         searchText = viewModel.searchText,
         expandedGroups = viewModel.expandedGroups,
         snackbarHostState = snackbarHostState,
@@ -245,6 +258,7 @@ private enum class SnoozeStep { OPTIONS, DATE }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ItemsScreen(
+    onOpenHistory: () -> Unit,
     uiState: ItemsUiState,
     searchText: String,
     expandedGroups: Set<String>,
@@ -311,6 +325,7 @@ internal fun ItemsScreen(
                 )
             } else {
                 ItemsTopBar(
+                    onOpenHistory = onOpenHistory,
                     sortOrder = sortOrder,
                     onSortOrderChange = onSortOrderChange,
                     scrollBehavior = scrollBehavior,

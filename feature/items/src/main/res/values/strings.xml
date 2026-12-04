@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_items_title">My items</string>
+    <string name="feature_items_history">History</string>
+    <string name="feature_items_history_empty">No finished items yet</string>
+    <string name="feature_items_history_hint">Items appear here when you mark them used up or thrown away.</string>
+    <string name="feature_items_history_add">Add %s to shopping list</string>
+    <string name="feature_items_history_restore">Restore %s to stock</string>
+    <string name="feature_items_back">Back</string>
     <string name="feature_items_search">Search</string>
     <string name="feature_items_search_hint">Search items</string>
     <string name="feature_items_close_search">Close search</string>
@@ -100,7 +106,7 @@
     </plurals>
     <!-- Opens the shopping list something was just added to. -->
     <string name="feature_items_show_list">Show</string>
-    <string name="feature_items_empty_title">Nothing tracked yet</string>
+    <string name="feature_items_empty_title">Nothing in stock</string>
     <string name="feature_items_empty_message">Add the groceries, medicine or anything else that expires, and ExpiryWatch will remind you before it goes off. Scanning a barcode fills in the details for you.</string>
     <string name="feature_items_no_results_title">No matching items</string>
     <string name="feature_items_nothing_expired">Nothing has expired</string>

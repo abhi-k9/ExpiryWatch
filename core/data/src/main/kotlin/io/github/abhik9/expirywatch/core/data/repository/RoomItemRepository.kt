@@ -27,6 +27,9 @@ internal class RoomItemRepository @Inject constructor(
     override fun observeFinishedItems(since: LocalDate): Flow<List<Item>> =
         itemDao.observeFinished(since).map { it.map(PopulatedItem::asExternalModel) }
 
+    override fun observeHistory(): Flow<List<Item>> =
+        itemDao.observeHistory().map { it.map(PopulatedItem::asExternalModel) }
+
     override fun observeItem(id: Long): Flow<Item?> = itemDao.observe(id).map { it?.asExternalModel() }
 
     override suspend fun getActiveItems(): List<Item> = itemDao.getActive().map(PopulatedItem::asExternalModel)

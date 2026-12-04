@@ -34,6 +34,11 @@ class FakeItemRepository(
         }
     }
 
+    override fun observeHistory(): Flow<List<Item>> = items.map { all ->
+        all.values.filter { it.status != ItemStatus.ACTIVE }
+            .sortedWith(compareByDescending<Item> { it.finishedDate }.thenByDescending { it.id })
+    }
+
     override fun observeItem(id: Long): Flow<Item?> = items.map { it[id] }
 
     override suspend fun getActiveItems(): List<Item> = currentItems.filter { it.status == ItemStatus.ACTIVE }

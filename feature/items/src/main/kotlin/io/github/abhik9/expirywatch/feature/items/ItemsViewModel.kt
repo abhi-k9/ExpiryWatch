@@ -12,6 +12,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.abhik9.expirywatch.core.domain.repository.CategoryRepository
 import io.github.abhik9.expirywatch.core.domain.repository.CustomGroupRepository
+import io.github.abhik9.expirywatch.core.domain.repository.ItemRepository
 import io.github.abhik9.expirywatch.core.domain.repository.ReminderProblem
 import io.github.abhik9.expirywatch.core.domain.repository.StorageLocationRepository
 import io.github.abhik9.expirywatch.core.domain.repository.UserSettingsRepository
@@ -92,6 +93,7 @@ sealed interface ItemsEvent {
 class ItemsViewModel @AssistedInject constructor(
     @Assisted initialStatus: ExpiryStatus?,
     observeItems: ObserveItemsUseCase,
+    itemRepository: ItemRepository,
     categoryRepository: CategoryRepository,
     locationRepository: StorageLocationRepository,
     private val settingsRepository: UserSettingsRepository,
@@ -109,6 +111,9 @@ class ItemsViewModel @AssistedInject constructor(
     /** Held as Compose state so the search field updates synchronously while typing. */
     var searchText by mutableStateOf("")
         private set
+
+    /** Collected only while History is open, so opening inventory does not load the archive. */
+    val history = itemRepository.observeHistory()
 
     /** Keys of the product groups opened to show each of their items. */
     var expandedGroups by mutableStateOf(emptySet<String>())

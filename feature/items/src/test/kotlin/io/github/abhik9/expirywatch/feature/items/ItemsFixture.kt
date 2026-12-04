@@ -45,6 +45,7 @@ internal class ItemsFixture {
     fun viewModel(initialStatus: ExpiryStatus? = null) = ItemsViewModel(
         initialStatus = initialStatus,
         observeItems = ObserveItemsUseCase(items, settings, ObserveTodayUseCase(TestTime.clock)),
+        itemRepository = items,
         categoryRepository = FakeCategoryRepository(listOf(TestData.dairy, TestData.produce)),
         locationRepository = FakeStorageLocationRepository(listOf(TestData.fridge)),
         settingsRepository = settings,

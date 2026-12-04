@@ -103,6 +103,18 @@ class ItemDaoTest {
     }
 
     @Test
+    fun historyIncludesOlderAndUndatedItemsWithStableOrdering() = runTest {
+        val dao = database.itemDao()
+        dao.insert(item("Undated", status = ItemStatus.CONSUMED))
+        dao.insert(item("Old", status = ItemStatus.CONSUMED, finishedDate = today.minusYears(3)))
+        dao.insert(item("First", status = ItemStatus.WASTED, finishedDate = today))
+        dao.insert(item("Second", status = ItemStatus.CONSUMED, finishedDate = today))
+        dao.insert(item("Active"))
+
+        assertEquals(listOf("Second", "First", "Old", "Undated"), dao.observeHistory().first().map { it.item.name })
+    }
+
+    @Test
     fun statusUpdatesRecordTheFinishDate() = runTest {
         val id = database.itemDao().insert(item("Milk"))
 

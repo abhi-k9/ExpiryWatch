@@ -101,6 +101,25 @@ class ItemsScreenTest {
     }
 
     @Test
+    fun historyCanRestockAndRestoreAnItemEvenWhenInventoryIsEmpty() {
+        val milk = fixture.items.currentItems.first().copy(status = ItemStatus.CONSUMED, finishedDate = TestTime.today)
+        fixture.items.setItems(listOf(milk))
+        showItems()
+
+        composeRule.onNodeWithText("History").performClick()
+        composeRule.onNodeWithContentDescription("Add Milk to shopping list").performClick()
+        composeRule.waitForIdle()
+        assertEquals("Milk", fixture.shopping.currentItems.single().name)
+        assertEquals(milk, fixture.items.currentItems.single())
+
+        composeRule.onNodeWithContentDescription("Restore Milk to stock").performClick()
+        composeRule.onNodeWithText("No finished items yet").assertExists()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithText("Milk").assertExists()
+        assertEquals(null, fixture.items.currentItems.single().finishedDate)
+    }
+
+    @Test
     fun aDeletedItemCanBePutBack() {
         showItems()
         val milk = runBlocking { fixture.items.observeItem(1).first()!! }

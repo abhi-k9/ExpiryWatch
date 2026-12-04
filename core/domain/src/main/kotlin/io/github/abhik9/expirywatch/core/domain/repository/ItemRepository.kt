@@ -12,6 +12,9 @@ interface ItemRepository {
     /** Items used up or thrown away on or after [since]. */
     fun observeFinishedItems(since: LocalDate): Flow<List<Item>>
 
+    /** All finished items, most recent finish date first, including older records with an unknown date. */
+    fun observeHistory(): Flow<List<Item>>
+
     fun observeItem(id: Long): Flow<Item?>
 
     suspend fun getActiveItems(): List<Item>
