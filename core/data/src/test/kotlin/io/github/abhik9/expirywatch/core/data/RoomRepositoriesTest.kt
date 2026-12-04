@@ -13,6 +13,9 @@ import io.github.abhik9.expirywatch.core.data.repository.RoomShoppingRepository
 import io.github.abhik9.expirywatch.core.data.repository.RoomStorageLocationRepository
 import io.github.abhik9.expirywatch.core.database.ExpiryWatchDatabase
 import io.github.abhik9.expirywatch.core.domain.backup.BackupSnapshot
+import io.github.abhik9.expirywatch.core.domain.shopping.AddToShoppingListUseCase
+import io.github.abhik9.expirywatch.core.domain.shopping.ObserveKnownProductsUseCase
+import io.github.abhik9.expirywatch.core.domain.shopping.ShoppingEntry
 import io.github.abhik9.expirywatch.core.model.Category
 import io.github.abhik9.expirywatch.core.model.CustomGroup
 import io.github.abhik9.expirywatch.core.model.Item
@@ -31,6 +34,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -83,6 +87,28 @@ class RoomRepositoriesTest {
             )
         }
         assertEquals(listOf("Milk", "Milk"), items.getActiveItems().map { it.name })
+    }
+
+    @Test
+    fun concurrentRestocksMergeQuantitiesAndEachCountsInShoppingHistory() = runTest {
+        val db = newDatabase()
+        val shopping = RoomShoppingRepository(db, EventLog.NONE)
+        val items = RoomItemRepository(db, EventLog.NONE)
+        val list = shopping.createList("Groceries", TestTime.now)
+        val add =
+            AddToShoppingListUseCase(
+                shopping,
+                ObserveKnownProductsUseCase(shopping, items, TestTime.clock),
+                TestTime.clock,
+            )
+
+        val first = launch { add(list, ShoppingEntry(name = "Rice", quantity = 2.0)) }
+        val second = launch { add(list, ShoppingEntry(name = "Rice", quantity = 3.0)) }
+        first.join()
+        second.join()
+
+        assertEquals(5.0, shopping.getItems(list).single().quantity)
+        assertEquals(2, shopping.findInHistory("rice")?.timesAdded)
     }
 
     @Test

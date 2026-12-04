@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 class AddToShoppingListUseCaseTest {
@@ -55,6 +56,17 @@ class AddToShoppingListUseCaseTest {
         assertEquals("Apples", added.name)
         assertEquals(TestData.produce, added.category)
         assertEquals(TestData.produce, shopping.findInHistory("apples")?.category)
+    }
+
+    @Test
+    fun restockingTwoItemsTogetherKeepsOneShoppingRowWithBothQuantities() = runTest {
+        val first = launch { add("2 eggs") }
+        val second = launch { add("3 Eggs") }
+        first.join()
+        second.join()
+
+        assertEquals(5.0, shopping.currentItems.single().quantity)
+        assertEquals(2, shopping.findInHistory("eggs")?.timesAdded)
     }
 
     @Test

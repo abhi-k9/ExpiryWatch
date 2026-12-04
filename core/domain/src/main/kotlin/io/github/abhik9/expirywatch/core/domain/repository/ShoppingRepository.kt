@@ -8,6 +8,9 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 interface ShoppingRepository {
+    /** Reads and updates shopping items and their purchase history together, rolling back on failure. */
+    suspend fun <T> withItemTransaction(block: suspend () -> T): T
+
     /** All shopping lists, oldest first. */
     fun observeLists(): Flow<List<ShoppingList>>
 

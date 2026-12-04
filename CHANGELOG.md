@@ -11,6 +11,7 @@ What changed in each release of ExpiryWatch, newest first. The APKs are on the
   finished before this update. Add one to the current shopping list or restore it to stock.
 - Finishing several items in a row leaves one Undo prompt for the latest item. History can
   restore the others. Repeated notification actions preserve the original outcome and date.
+- Adding the same product to shopping from two quick actions combines both quantities in one row.
 - **Snooze all** now affects only items covered by the reminder. Fresh items stay eligible for
   their own future reminders.
 - Reminders and widgets skip inventory grouping when calculating expiry. Editor pickers reuse

@@ -98,11 +98,11 @@ internal fun ItemsRoute(
     val resources by rememberUpdatedState(LocalResources.current)
 
     LaunchedEffect(viewModel) {
-        var finishPrompt: Job? = null
+        var replaceablePrompt: Job? = null
         viewModel.events.collect { event ->
-            // Retire only the previous finish prompt. Other actions, including undoing a deletion,
-            // keep their turn in the host. History can restore every earlier finished item.
-            finishPrompt?.cancel()
+            // Keep only the latest finish or shopping confirmation. Earlier finishes remain in
+            // History. Undo for a deletion, move or snooze keeps its place in the host.
+            replaceablePrompt?.cancel()
             val feedback = launch {
                 when (event) {
                     is ItemsEvent.ItemFinished -> {
@@ -167,7 +167,9 @@ internal fun ItemsRoute(
                     }
                 }
             }
-            finishPrompt = feedback.takeIf { event is ItemsEvent.ItemFinished }
+            replaceablePrompt = feedback.takeIf {
+                event is ItemsEvent.ItemFinished || event is ItemsEvent.PutOnShoppingList
+            }
         }
     }
 

@@ -27,6 +27,8 @@ internal class RoomShoppingRepository @Inject constructor(
 ) : ShoppingRepository {
     private val dao = database.shoppingDao()
 
+    override suspend fun <T> withItemTransaction(block: suspend () -> T): T = database.withTransaction(block)
+
     override fun observeLists(): Flow<List<ShoppingList>> =
         dao.observeLists().map { lists -> lists.map(ShoppingListEntity::asExternalModel) }
 

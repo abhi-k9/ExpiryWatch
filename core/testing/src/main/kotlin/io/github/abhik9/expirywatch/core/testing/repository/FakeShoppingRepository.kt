@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class FakeShoppingRepository : ShoppingRepository {
     private val lists = MutableStateFlow<List<ShoppingList>>(emptyList())
@@ -22,6 +24,20 @@ class FakeShoppingRepository : ShoppingRepository {
     val currentLists: List<ShoppingList> get() = lists.value
     val currentItems: List<ShoppingItem> get() = items.value.values.toList()
     val currentHistory: List<ShoppingHistoryEntry> get() = history.value.values.toList()
+
+    private val itemTransactions = Mutex()
+
+    override suspend fun <T> withItemTransaction(block: suspend () -> T): T = itemTransactions.withLock {
+        val previousItems = items.value
+        val previousHistory = history.value
+        try {
+            block()
+        } catch (failure: Throwable) {
+            items.value = previousItems
+            history.value = previousHistory
+            throw failure
+        }
+    }
 
     override fun observeLists(): Flow<List<ShoppingList>> = lists
 

@@ -149,7 +149,8 @@ The app follows a layered, multi-module architecture with unidirectional data fl
    preceding finish snackbar. Undo and History’s restore action both call `RestoreItemUseCase`,
    which puts that row back in stock and clears the finish date.
 4. Adding a History entry to shopping calls `AddItemsToShoppingListUseCase`. It copies the product,
-   quantity, unit and other saved details into the current list. The inventory row keeps its outcome.
+   quantity, unit and other saved details into the current list. A Room transaction covers matching
+   the shopping row, merging quantities and recording purchase history. The inventory row keeps its outcome.
 
 ## Tech stack
 
