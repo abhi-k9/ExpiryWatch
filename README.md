@@ -10,8 +10,10 @@ Built with Kotlin, Jetpack Compose and Material 3, following Google's recommende
 - **Item list** sorted by expiry, grouped into *Expired*, *Expiring soon* and *Fresh*, with
   search (ignores case and accents), category, location and group filters, and several sort
   orders.
-- **Swipe to finish**: swipe right when an item is used up, left when it's thrown away, with undo.
-  Deleting an item in the editor can be undone from the list too.
+- **Swipe to finish**. Swipe right when an item is used up or left when it is thrown away.
+  Undo acts on the latest finish. Open **My items → History** to see earlier outcomes, restore
+  an item to stock, or add its quantity to the current shopping list. History includes items
+  finished in previous versions. Deleting an item in the editor has its own Undo prompt.
 - **Your own groups**: put items in groups you name, such as "Camping kit" or "Baby", whatever
   their category. The list folds each group into one row with its emoji, how many items it holds
   and which expires next; tap it to see them, in the list's sort order. Search finds items by their
@@ -35,7 +37,8 @@ Built with Kotlin, Jetpack Compose and Material 3, following Google's recommende
   turn it on.
   - Act on the reminder from the notification: snooze everything in it for a week (or, as an
     advanced option, only what has expired), or mark each of the first few expired items used up
-    or thrown away, or snooze it.
+    or thrown away, or snooze it. Tapping an individual reminder opens these actions in a
+    bottom sheet. Choose **Edit item** there to change the item’s details.
   - **Reminder health**: Settings, and a banner above the list, point out what keeps reminders from
     arriving (notifications or alarms not allowed, restricted battery use such as One UI's sleeping
     apps) and reminders that stopped coming, with a way to fix it.
@@ -69,8 +72,7 @@ Built with Kotlin, Jetpack Compose and Material 3, following Google's recommende
   also snoozes items about to expire; and whether unknown barcodes are looked up online, so they
   can stay on the device.
 - Customizable **categories, storage locations and groups**, made in Settings or right from the
-  editor. Picking one, the two used most often come first, then the three used most recently, then
-  the rest by name.
+  editor. The editor lists them alphabetically and offers recently used categories beside the field.
 - Light/dark theme, dynamic color, launcher shortcuts and an adaptive layout (navigation rail on
   tablets and foldables).
 
@@ -110,7 +112,7 @@ The app follows a layered, multi-module architecture with unidirectional data fl
 | Module | Contents |
 |--------|----------|
 | `app` | Application, activity, navigation shell, flavor wiring |
-| `feature:items` | The item list |
+| `feature:items` | Active inventory, finish and undo actions, item history and restocking |
 | `feature:editor` | Add/edit screen and barcode lookup |
 | `feature:shopping` | Shopping lists, putting away what was bought, adding items from text |
 | `feature:insights` | Usage and waste statistics |
@@ -132,6 +134,23 @@ The app follows a layered, multi-module architecture with unidirectional data fl
 | `core:testing` | Fakes and test utilities |
 | `build-logic` | Gradle convention plugins shared by all modules |
 
+### Follow an item from reminder to shopping list
+
+1. `ExpiryNotifier` puts an `expirywatch://items/{id}/actions` URI on each individual reminder.
+   `MainActivity` parses it and `ExpiryWatchApp` shows `ReminderItemSheet` over inventory.
+   The sheet observes the item by ID so a deletion or finish elsewhere updates the available actions.
+   The sheet and Android notification buttons both call `ReminderActions` to update inventory and
+   refresh the notification summary.
+2. `FinishItemUseCase` records the outcome and local finish date on the existing Room row.
+   `ItemDao.updateStatus` changes an active row once, so replaying an old action preserves the
+   recorded outcome. Active inventory, dated statistics and all-time History each observe their
+   own query. History loads when opened and shows undated records last.
+3. A finish from the inventory list emits `ItemsEvent.ItemFinished`. The screen replaces the
+   preceding finish snackbar. Undo and History’s restore action both call `RestoreItemUseCase`,
+   which puts that row back in stock and clears the finish date.
+4. Adding a History entry to shopping calls `AddItemsToShoppingListUseCase`. It copies the product,
+   quantity, unit and other saved details into the current list. The inventory row keeps its outcome.
+
 ## Tech stack
 
 - Kotlin 2.4, coroutines and Flow
@@ -147,7 +166,7 @@ The app follows a layered, multi-module architecture with unidirectional data fl
 
 ## Building
 
-Requirements: JDK 17 or newer, and the Android SDK (Android Studio sets this up for you).
+CI uses JDK 21 and Android SDK Platform 37. Install the SDK through Android Studio or the Android command-line tools.
 
 ```bash
 ./gradlew assemblePlayDebug      # or assembleFossDebug
@@ -162,15 +181,16 @@ and what changed in each release in [CHANGELOG.md](CHANGELOG.md).
 
 ```bash
 ./gradlew spotlessApply                      # format the code
-./gradlew :core:domain:test testDebugUnitTest testPlayDebugUnitTest
-./gradlew :app:lintPlayDebug
+./gradlew :core:domain:test testDebugUnitTest testPlayDebugUnitTest testFossDebugUnitTest
+./gradlew :app:lintPlayDebug :app:lintFossDebug
 ```
 
 Domain, network and navigation logic has plain JVM unit tests. Room DAOs and repositories are
 tested against an in-memory database with Robolectric, and ViewModels are tested with fakes from
 `core:testing`. Key screens, such as the item list and the editor, also have Compose UI tests
-that run on Robolectric. The [CI workflow](.github/workflows/ci.yml) runs formatting checks, all unit
-tests, lint and both flavors' release builds on every push that changes more than documentation.
+that run on Robolectric. Pull requests with code changes run formatting checks, unit tests,
+lint and both release builds. The workflow also checks pushes to selected branches and can skip
+commits that have already passed. [CI workflow](.github/workflows/ci.yml)
 
 ## Backup file format
 

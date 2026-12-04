@@ -3,6 +3,19 @@
 What changed in each release of ExpiryWatch, newest first. The APKs are on the
 [releases page](https://github.com/abhi-k9/ExpiryWatch/releases).
 
+## 1.10.0 (2026-12-03)
+
+- Tap an individual expiry reminder to mark the item used up, mark it thrown away, snooze it for
+  a week, or open the editor.
+- Open **My items → History** to see when items were used up or thrown away, including items
+  finished before this update. Add one to the current shopping list or restore it to stock.
+- Finishing several items in a row leaves one Undo prompt for the latest item. History can
+  restore the others. Repeated notification actions preserve the original outcome and date.
+- **Snooze all** now affects only items covered by the reminder. Fresh items stay eligible for
+  their own future reminders.
+- Reminders and widgets skip inventory grouping when calculating expiry. Editor pickers reuse
+  their sorted options while you type.
+
 ## 1.9.0 (2026-10-28)
 
 - Search opens from the lower add/scan controls, with its input, clear and close controls near
