@@ -39,6 +39,9 @@ data class ItemWithExpiry(
     val daysUntilExpiry: Long,
 )
 
+internal fun Item.withExpiry(today: LocalDate, expiringSoonDays: Int) =
+    ItemWithExpiry(this, expiryStatus(today, expiringSoonDays), daysUntilExpiry(today))
+
 /**
  * Active items of the same product, such as three cartons of milk that expire on different days.
  * What counts as the same product is up to the user; see [ProductGrouping]. Items the user put in
@@ -54,7 +57,7 @@ data class ItemGroup(
     val customGroup: CustomGroup? = null,
 ) {
     /** The item to use next: the one that expires first. */
-    val next: ItemWithExpiry get() = entries.minWith(expiryOrder)
+    val next: ItemWithExpiry = if (customGroup == null) entries.first() else entries.minWith(expiryOrder)
 }
 
 private val expiryOrder = compareBy<ItemWithExpiry> { it.item.effectiveExpiryDate }.thenBy { it.item.id }
@@ -133,13 +136,7 @@ internal fun buildItemsOverview(
         .filter { query.locationId == null || it.location?.id == query.locationId }
         .filter { query.groupId == null || it.customGroup?.id == query.groupId }
         .filter { it.matchesAll(searchTerms) }
-        .map {
-            ItemWithExpiry(
-                item = it,
-                status = it.expiryStatus(today, expiringSoonDays),
-                daysUntilExpiry = it.daysUntilExpiry(today),
-            )
-        }
+        .map { it.withExpiry(today, expiringSoonDays) }
         .toList()
 
     val statusCounts = ExpiryStatus.entries.associateWith { status ->
@@ -153,9 +150,9 @@ internal fun buildItemsOverview(
 
     val sections = when {
         !sortOrder.sectionsByStatus || query.status != null ->
-            listOf(ItemSection(status = null, groups = visible.grouped(grouping, sectionKey = "all", sortComparator)))
+            listOf(ItemSection(status = null, groups = visible.grouped(grouping, sectionKey = "all")))
 
-        keepProductsTogether -> visible.grouped(grouping, sectionKey = "together", sortComparator)
+        keepProductsTogether -> visible.grouped(grouping, sectionKey = "together")
             .sortedWith { a, b -> sortComparator.compare(a.next, b.next) }
             .groupBy { it.next.status }
             .map { (status, groups) -> ItemSection(status, groups) }
@@ -164,10 +161,10 @@ internal fun buildItemsOverview(
             val position = visible.withIndex().associate { (index, entry) -> entry.item.id to index }
             val (inCustomGroups, others) = visible.partition { it.item.customGroup != null }
             val productGroups = others.groupBy { it.status }.flatMap { (status, inStatus) ->
-                inStatus.grouped(grouping, sectionKey = status.name, sortComparator).map { status to it }
+                inStatus.grouped(grouping, sectionKey = status.name).map { status to it }
             }
             // The user's groups stay whole, in the status of their item that expires first.
-            val customGroups = inCustomGroups.grouped(grouping, sectionKey = "groups", sortComparator)
+            val customGroups = inCustomGroups.grouped(grouping, sectionKey = "groups")
                 .map { it.next.status to it }
             (productGroups + customGroups)
                 .sortedBy { (status, group) ->
@@ -194,17 +191,16 @@ private val ItemSortOrder.sectionsByStatus: Boolean
 /**
  * Groups sorted items by product, or by the user's group for the items in one, keeping the order in
  * which each group first appears. A product's items go soonest to expire first; a user's group keeps
- * its items in the list's [order], since they're often different things.
+ * its items in the list's order, since they're often different things.
  */
 private fun List<ItemWithExpiry>.grouped(
     grouping: ProductGrouping,
     sectionKey: String,
-    order: Comparator<ItemWithExpiry>,
 ): List<ItemGroup> = groupBy { it.item.groupKey(grouping) }.map { (key, entries) ->
     val customGroup = entries.first().item.customGroup
     ItemGroup(
         key = "$sectionKey/$key",
-        entries = entries.sortedWith(if (customGroup != null) order else expiryOrder),
+        entries = if (customGroup != null) entries else entries.sortedWith(expiryOrder),
         customGroup = customGroup,
     )
 }

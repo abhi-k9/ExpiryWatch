@@ -4,12 +4,14 @@ import io.github.abhik9.expirywatch.core.domain.repository.ItemRepository
 import io.github.abhik9.expirywatch.core.domain.repository.UserSettingsRepository
 import io.github.abhik9.expirywatch.core.model.ExpiryStatus
 import io.github.abhik9.expirywatch.core.model.Item
-import io.github.abhik9.expirywatch.core.model.ItemSortOrder
 import java.time.LocalDate
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** A snapshot of active items, soonest to expire first, for reminders and the widget. */
 data class ExpirySummary(
@@ -20,21 +22,26 @@ data class ExpirySummary(
     val expiringSoon: List<ItemWithExpiry> = items.filter { it.status == ExpiryStatus.EXPIRING_SOON }
 
     /** The expired and soon-to-expire items whose reminders are snoozed today. */
-    val snoozed: List<ItemWithExpiry> = (expired + expiringSoon).filter { it.item.isReminderSnoozed(today) }
+    val snoozed: List<ItemWithExpiry> = items.filter {
+        it.status != ExpiryStatus.FRESH && it.item.isReminderSnoozed(today)
+    }
 
     /**
      * What the reminder's "Snooze all" snoozes: everything in it, or only the expired items unless
      * [includeExpiringSoon].
      */
-    fun toSnoozeAll(includeExpiringSoon: Boolean): List<ItemWithExpiry> = if (includeExpiringSoon) items else expired
+    fun toSnoozeAll(
+        includeExpiringSoon: Boolean,
+    ): List<ItemWithExpiry> = if (includeExpiringSoon) expired + expiringSoon else expired
 
     /**
-     * What the day's reminder is about: everything but the snoozed items, and the expired ones too
-     * unless [remindAboutExpired].
+     * The unsnoozed items needing attention today. Expired items are optional, according to
+     * [remindAboutExpired]. The full snapshot remains available to the widget.
      */
     fun forReminder(remindAboutExpired: Boolean): ExpirySummary = copy(
         items = items.filter { entry ->
-            !entry.item.isReminderSnoozed(today) && (remindAboutExpired || entry.status != ExpiryStatus.EXPIRED)
+            entry.status != ExpiryStatus.FRESH && !entry.item.isReminderSnoozed(today) &&
+                (remindAboutExpired || entry.status != ExpiryStatus.EXPIRED)
         },
     )
 }
@@ -53,20 +60,16 @@ class GetExpirySummaryUseCase @Inject constructor(
     /** The summary, updated whenever items, the settings or the date change. */
     fun observe(): Flow<ExpirySummary> = combine(
         itemRepository.observeActiveItems(),
-        settingsRepository.settings,
+        settingsRepository.settings.map { it.expiringSoonDays }.distinctUntilChanged(),
         observeToday(),
-    ) { items, settings, today ->
-        summarize(items, settings.expiringSoonDays, today)
+    ) { items, expiringSoonDays, today ->
+        summarize(items, expiringSoonDays, today)
     }
 
     private fun summarize(items: List<Item>, expiringSoonDays: Int, today: LocalDate): ExpirySummary {
-        val overview = buildItemsOverview(
-            items = items,
-            query = ItemQuery(),
-            sortOrder = ItemSortOrder.EXPIRY_SOONEST,
-            today = today,
-            expiringSoonDays = expiringSoonDays,
-        )
-        return ExpirySummary(items = overview.items, today = today)
+        // The widget needs every active item in expiry order. Reminders use a filtered copy.
+        val entries = items.map { it.withExpiry(today, expiringSoonDays) }
+            .sortedWith(compareBy<ItemWithExpiry> { it.daysUntilExpiry }.thenBy { it.item.name.lowercase(Locale.ROOT) })
+        return ExpirySummary(items = entries, today = today)
     }
 }

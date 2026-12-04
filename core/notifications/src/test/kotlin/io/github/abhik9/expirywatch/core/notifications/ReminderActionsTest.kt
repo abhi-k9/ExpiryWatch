@@ -36,6 +36,7 @@ class ReminderActionsTest {
             TestData.item(id = 1, name = "Milk", expiresInDays = -2),
             TestData.item(id = 2, name = "Yogurt", expiresInDays = -1),
             TestData.item(id = 3, name = "Bread", expiresInDays = 2),
+            TestData.item(id = 4, name = "Rice", expiresInDays = 90),
         ),
     )
     private val getExpirySummary = GetExpirySummaryUseCase(items, settings, ObserveTodayUseCase(TestTime.clock))
@@ -96,6 +97,7 @@ class ReminderActionsTest {
         actions(ReminderActions.ACTION_SNOOZE_ALL, itemId = null)
 
         assertEquals(emptyList(), shown())
+        assertEquals(null, items.observeItem(4).first()?.remindersSnoozedUntil)
         assertEquals(TestTime.today.plusWeeks(1), items.observeItem(3).first()?.remindersSnoozedUntil)
     }
 

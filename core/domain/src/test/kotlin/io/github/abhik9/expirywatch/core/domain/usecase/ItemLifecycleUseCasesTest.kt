@@ -103,6 +103,7 @@ class ItemLifecycleUseCasesTest {
             listOf(
                 TestData.item(id = 1, name = "Old", expiresInDays = -1),
                 TestData.item(id = 2, name = "Soon", expiresInDays = 2),
+                TestData.item(id = 3, name = "Fresh", expiresInDays = 20),
             ),
         )
         val settings = FakeUserSettingsRepository(UserSettings(expiringSoonDays = 3))
@@ -119,6 +120,7 @@ class ItemLifecycleUseCasesTest {
             listOf(
                 TestData.item(id = 1, name = "Old", expiresInDays = -1),
                 TestData.item(id = 2, name = "Soon", expiresInDays = 2),
+                TestData.item(id = 3, name = "Fresh", expiresInDays = 20),
             ),
         )
         val settings = FakeUserSettingsRepository(UserSettings(expiringSoonDays = 3))
