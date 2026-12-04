@@ -73,7 +73,10 @@
         <item quantity="other">Automatic backups are on. First backup saved with %d items</item>
     </plurals>
     <string name="feature_settings_auto_backup">Automatic backups</string>
-    <string name="feature_settings_auto_backup_summary">Back up every week to a folder you choose, keeping the last %d backups</string>
+    <plurals name="feature_settings_auto_backup_summary">
+        <item quantity="one">Back up every week to a folder you choose, keeping the last %d backup</item>
+        <item quantity="other">Back up every week to a folder you choose, keeping the last %d backups</item>
+    </plurals>
     <string name="feature_settings_auto_backup_folder_summary">Backed up every week. Tap to choose another folder</string>
     <string name="feature_settings_auto_backup_done">Last backup on %s. Tap to choose another folder</string>
     <string name="feature_settings_auto_backup_failed">The backup on %s failed. Tap to choose the folder again</string>

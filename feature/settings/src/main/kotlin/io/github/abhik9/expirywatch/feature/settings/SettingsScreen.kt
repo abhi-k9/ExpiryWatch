@@ -508,8 +508,9 @@ private fun BackupSection(
     SwitchRow(
         icon = Icons.Outlined.Backup,
         title = stringResource(R.string.feature_settings_auto_backup),
-        subtitle = stringResource(
-            R.string.feature_settings_auto_backup_summary,
+        subtitle = pluralStringResource(
+            R.plurals.feature_settings_auto_backup_summary,
+            RunAutoBackupUseCase.KEEP_AUTO_BACKUPS,
             RunAutoBackupUseCase.KEEP_AUTO_BACKUPS,
         ),
         checked = autoBackupFolder != null,

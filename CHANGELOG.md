@@ -15,7 +15,7 @@ What changed in each release of ExpiryWatch, newest first. The APKs are on the
 - **Snooze all** now affects only items covered by the reminder. Fresh items stay eligible for
   their own future reminders.
 - Reminders and widgets skip inventory grouping when calculating expiry. Editor pickers reuse
-  their sorted options while you type.
+  their sorted options while you type. Picker sheets size themselves to the current window.
 
 ## 1.9.0 (2026-10-28)
 
