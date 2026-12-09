@@ -79,6 +79,10 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/**
+ * Collects inventory state while the screen is visible and handles effects that need a UI host.
+ * The snackbar host lives above inventory and History so switching between them preserves pending feedback.
+ */
 @Composable
 internal fun ItemsRoute(
     onItemClick: (Item) -> Unit,

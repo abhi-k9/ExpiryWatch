@@ -9,6 +9,7 @@ import io.github.abhik9.expirywatch.core.common.AppInfo
 import io.github.abhik9.expirywatch.core.network.di.UserAgent
 import javax.inject.Singleton
 
+/** Exposes the selected build's version and barcode engine to libraries that cannot read the app's BuildConfig. */
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {

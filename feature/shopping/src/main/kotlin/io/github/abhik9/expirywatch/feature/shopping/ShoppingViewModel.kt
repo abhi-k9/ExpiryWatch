@@ -118,6 +118,8 @@ class ShoppingViewModel @Inject constructor(
         .map { it.shoppingAisleOrder }
         .distinctUntilChanged()
 
+    // The current list ID is stored in settings. Switching lists cancels the old item subscription.
+    // Changing aisle order rearranges the current rows without switching lists.
     @OptIn(ExperimentalCoroutinesApi::class)
     private val overview: Flow<ShoppingListOverview> = observeShoppingList().flatMapLatest { list ->
         combine(shoppingRepository.observeItems(list.id), aisleOrder) { items, order ->

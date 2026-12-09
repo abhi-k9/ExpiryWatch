@@ -102,6 +102,7 @@ class ExpiryWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ExpiryWidget()
 }
 
+/** Glance creates the widget and its action callbacks. They look up shared app dependencies through this entry point. */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 internal interface WidgetEntryPoint {

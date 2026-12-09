@@ -130,6 +130,11 @@ sealed interface EditorEvent {
     data class PutOnShoppingList(val added: AddedToShoppingList) : EditorEvent
 }
 
+/**
+ * Keeps a draft for one editor entry. An existing item seeds the form once so a later database
+ * emission cannot overwrite typing. [initialForm] is the baseline for the discard prompt, and
+ * [existingItem] supplies stored fields that the form does not edit when building the item to save.
+ */
 @HiltViewModel(assistedFactory = EditorViewModel.Factory::class)
 class EditorViewModel @AssistedInject constructor(
     @Assisted private val key: EditorNavKey,

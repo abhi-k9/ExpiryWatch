@@ -56,6 +56,8 @@ fun ExpiryWatchApp(
     val backStack = rememberNavBackStack(ItemsNavKey())
     val navigator = remember(backStack) { Navigator(backStack) }
 
+    // The item actions sheet sits over inventory. Save its ID so recreation can reopen the sheet
+    // and observe the current item even after the activity has consumed the notification intent.
     var reminderItemId by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(pendingDeepLink) {
         pendingDeepLink?.let {
@@ -112,6 +114,8 @@ fun ExpiryWatchApp(
         NavDisplay(
             backStack = backStack,
             onBack = { navigator.goBack() },
+            // Each back-stack entry owns its saved Compose state and its ViewModel. Two editor
+            // entries can therefore hold different drafts even though they use the same composable.
             entryDecorators = listOf(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),

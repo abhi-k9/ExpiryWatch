@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
         // Keep the splash screen until settings are loaded, so the first frame has the right theme.
         splashScreen.setKeepOnScreenCondition { viewModel.uiState.value is MainActivityUiState.Loading }
 
+        // On recreation Navigation restores the back stack and the shell restores any open sheet.
+        // Replaying the launch intent here would reopen a destination the user already handled.
         if (savedInstanceState == null) {
             pendingDeepLink = intent.deepLink()
             AppShortcuts.reportUsage(this, intent)

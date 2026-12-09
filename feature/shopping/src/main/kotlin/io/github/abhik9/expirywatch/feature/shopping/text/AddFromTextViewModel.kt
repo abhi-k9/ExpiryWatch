@@ -86,6 +86,8 @@ class AddFromTextViewModel @AssistedInject constructor(
     /** Adds everything in the text to the chosen list, which opens next. */
     fun add() {
         val target = listId ?: return
+        // The preview updates through a flow. Parse the current field again so a tap immediately
+        // after the last keystroke includes the final edit.
         val toAdd = ShoppingListText.parse(text, categories.value)
         if (toAdd.isEmpty() || isAdding) return
         isAdding = true

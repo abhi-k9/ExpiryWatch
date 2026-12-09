@@ -41,6 +41,10 @@ sealed interface PutAwayState {
     data class Done(val count: Int) : PutAwayState
 }
 
+/**
+ * Takes a snapshot of the bought rows for the list that opened this screen. Each draft can then
+ * keep its own expiry date, location and inclusion choice until [save] submits the chosen rows.
+ */
 @HiltViewModel(assistedFactory = PutAwayViewModel.Factory::class)
 class PutAwayViewModel @AssistedInject constructor(
     @Assisted listId: Long,

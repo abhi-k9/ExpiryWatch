@@ -27,6 +27,7 @@ data class Label(
     val emoji: String,
 )
 
+/** Adapts three repositories to the same label editor. The navigation key fixes [kind] for the life of the screen. */
 @HiltViewModel(assistedFactory = ManageLabelsViewModel.Factory::class)
 class ManageLabelsViewModel @AssistedInject constructor(
     @Assisted val kind: LabelKind,

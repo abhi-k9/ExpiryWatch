@@ -12,6 +12,11 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 import okhttp3.OkHttpClient
 
+/**
+ * Android creates this object once per process, including starts triggered by background work.
+ * [AppStartup] starts the process-wide observers. WorkManager asks this provider for the Hilt
+ * worker factory so it can construct workers with injected repositories when no activity is open.
+ */
 @HiltAndroidApp
 class ExpiryWatchApplication :
     Application(),

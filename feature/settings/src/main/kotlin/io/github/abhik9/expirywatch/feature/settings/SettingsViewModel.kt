@@ -128,6 +128,8 @@ class SettingsViewModel @Inject constructor(
         _events.send(SettingsEvent.DiagnosticsExported(success = exportDiagnostics(uri)))
     }
 
+    // The Settings screen can launch several document operations. Claim the busy flag before
+    // launching so a second tap cannot start a competing import or export from this screen.
     private fun runBackup(operation: BackupOperation, block: suspend () -> BackupResult) {
         if (isBackupInProgress) return
         isBackupInProgress = true

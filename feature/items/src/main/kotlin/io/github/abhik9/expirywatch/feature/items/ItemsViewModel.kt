@@ -89,6 +89,11 @@ sealed interface ItemsEvent {
     data class ItemDeleted(val item: Item) : ItemsEvent
 }
 
+/**
+ * Owns the inventory screen's filters and selection. A navigation key can supply the first status
+ * filter. Subsequent edits feed [uiState], while [events] carries one-off actions such as Undo.
+ * Repository updates flow back through the overview after a write.
+ */
 @HiltViewModel(assistedFactory = ItemsViewModel.Factory::class)
 class ItemsViewModel @AssistedInject constructor(
     @Assisted initialStatus: ExpiryStatus?,

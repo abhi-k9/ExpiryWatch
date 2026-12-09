@@ -8,6 +8,7 @@ import io.github.abhik9.expirywatch.core.navigation.Navigator
 import io.github.abhik9.expirywatch.feature.editor.EditorRoute
 import io.github.abhik9.expirywatch.feature.editor.EditorViewModel
 
+/** Supplies the navigation key to the editor's assisted factory. Only a new item can open directly in scan mode. */
 fun EntryProviderScope<NavKey>.editorEntry(navigator: Navigator) {
     entry<EditorNavKey> { key ->
         EditorRoute(

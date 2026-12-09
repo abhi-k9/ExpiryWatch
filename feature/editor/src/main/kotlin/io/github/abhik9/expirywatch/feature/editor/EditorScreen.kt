@@ -182,6 +182,8 @@ internal fun EditorScreen(
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    // Save and add another reuses this destination. Reset focus and scroll for the next item
+    // only after a successful save, so validation errors leave the current draft in view.
     LaunchedEffect(resetKey) {
         if (resetKey > 0) {
             focusManager.clearFocus()
