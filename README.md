@@ -5,6 +5,8 @@ reminds you before things go off.
 
 Built with Kotlin, Jetpack Compose and Material 3, following Google's recommended app architecture.
 
+New contributors can [build a debug APK](#building) or [find the implementation and tests for a feature](CONTRIBUTING.md).
+
 ## Features
 
 - **Item list** sorted by expiry, grouped into *Expired*, *Expiring soon* and *Fresh*, with
@@ -167,22 +169,34 @@ The app follows a layered, multi-module architecture with unidirectional data fl
 
 ## Building
 
-CI uses JDK 21 and Android SDK Platform 37. Install the SDK through Android Studio or the Android command-line tools.
+1. Install JDK 21 and Android SDK Platform 37 (Android 17, API 37.0). In Android Studio, install
+   the platform from **SDK Manager** and select JDK 21 as the **Gradle JDK**. For a terminal
+   build, set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to your SDK directory.
+2. Clone the fork and build the FOSS debug app with the checked-in Gradle wrapper. On Windows
+   use `gradlew.bat` in place of `./gradlew`.
 
-```bash
-./gradlew assemblePlayDebug      # or assembleFossDebug
-./gradlew installPlayDebug       # install on a connected device
-```
+   ```bash
+   git clone https://github.com/abhi-k9/ExpiryWatch.git
+   cd ExpiryWatch
+   ./gradlew :app:assembleFossDebug
+   ```
 
-Debug builds use the application ID suffix `.debug`, so they can be installed next to a release
-build. Signing release builds and publishing releases are described in [RELEASING.md](RELEASING.md),
-and what changed in each release in [CHANGELOG.md](CHANGELOG.md).
+   The APK is at `app/build/outputs/apk/foss/debug/app-foss-debug.apk`. Gradle signs debug builds
+   automatically. Choose `:app:assemblePlayDebug` to build the ML Kit scanner flavor.
+3. To run it, connect a device with USB debugging enabled or start an emulator running Android
+   8.0 (API 26) or newer. Run `./gradlew :app:installFossDebug` and open **ExpiryWatch** from the
+   launcher. In Android Studio, open the repository root, sync Gradle, select the `fossDebug` app
+   variant under **Build Variants**, then run the **app** configuration.
+
+Debug builds use the application ID suffix `.debug`, so they can be installed alongside a release.
+See the [release instructions](RELEASING.md) and [changelog](CHANGELOG.md).
 
 ## Testing and checks
 
 ```bash
-./gradlew spotlessApply                      # format the code
-./gradlew :core:domain:test testDebugUnitTest testPlayDebugUnitTest testFossDebugUnitTest
+./gradlew spotlessCheck                      # check formatting (spotlessApply fixes it)
+./gradlew :core:model:test :core:common:test :core:domain:test :core:network:test \
+    testDebugUnitTest testPlayDebugUnitTest testFossDebugUnitTest
 ./gradlew :app:lintPlayDebug :app:lintFossDebug
 ```
 
