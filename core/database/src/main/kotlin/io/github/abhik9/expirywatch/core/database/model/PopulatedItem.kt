@@ -9,7 +9,7 @@ import io.github.abhik9.expirywatch.core.model.ProductInfo
 import io.github.abhik9.expirywatch.core.model.ProductSource
 import io.github.abhik9.expirywatch.core.model.StorageLocation
 
-/** An item together with its category and storage location. */
+/** Room resolves the item's optional category, storage location and custom group before mapping it to [Item]. */
 data class PopulatedItem(
     @Embedded val item: ItemEntity,
     @Relation(parentColumn = "category_id", entityColumn = "id")

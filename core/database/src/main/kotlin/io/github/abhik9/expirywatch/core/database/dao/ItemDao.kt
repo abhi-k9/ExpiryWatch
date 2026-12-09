@@ -11,6 +11,11 @@ import io.github.abhik9.expirywatch.core.model.ItemStatus
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Reads inventory with its category, location and group. Room resolves those relations with
+ * additional queries, so each read returning [PopulatedItem] uses a transaction for one consistent view.
+ * Insights requests dated outcomes inside a reporting window. History also includes older, undated outcomes.
+ */
 @Dao
 interface ItemDao {
     @Transaction

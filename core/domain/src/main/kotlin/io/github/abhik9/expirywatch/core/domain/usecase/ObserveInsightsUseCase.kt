@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 
+/**
+ * Loads the history needed by the longest chart window. Picking another period recalculates the
+ * charts from those rows. A change of local date starts a new query with an updated cutoff.
+ */
 class ObserveInsightsUseCase @Inject constructor(
     private val itemRepository: ItemRepository,
     private val observeToday: ObserveTodayUseCase,

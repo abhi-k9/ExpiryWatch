@@ -19,7 +19,11 @@ internal class ReminderHistory @Inject constructor(
     val lastShown: Instant?
         get() = preferences.getLong(KEY_LAST_SHOWN, NONE).takeIf { it != NONE }?.let(Instant::ofEpochMilli)
 
-    /** Records that the reminder due at [occurrence] is shown. Returns false if it already was. */
+    /**
+     * Claims the scheduled [occurrence] before posting. An alarm and a worker can start at
+     * different times for the same reminder, so the due instant identifies a duplicate delivery.
+     * Returns true to the first caller that claims it.
+     */
     @Synchronized
     fun markShown(occurrence: ZonedDateTime): Boolean {
         val millis = occurrence.toInstant().toEpochMilli()

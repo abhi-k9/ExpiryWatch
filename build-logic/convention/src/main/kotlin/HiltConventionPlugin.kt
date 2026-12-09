@@ -4,6 +4,10 @@ import org.gradle.api.Project
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.dependencies
 
+/**
+ * Sets up injection for both kinds of module. JVM modules get Hilt's core APIs and compiler.
+ * Android modules also need the Android plugin to generate their entry points.
+ */
 abstract class HiltConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {

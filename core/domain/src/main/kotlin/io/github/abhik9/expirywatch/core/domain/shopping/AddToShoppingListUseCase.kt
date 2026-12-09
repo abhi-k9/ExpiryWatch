@@ -35,6 +35,8 @@ class AddToShoppingListUseCase @Inject constructor(
     private val clock: Clock,
 ) {
     suspend operator fun invoke(listId: Long, entry: ShoppingEntry): AddToShoppingListResult =
+        // Two additions can target the same product. Keep the lookup, quantity change and
+        // history update in one transaction so each addition sees the previous one's result.
         shoppingRepository.withItemTransaction {
             val name = entry.name.trim()
             require(name.isNotEmpty()) { "Can't add an item without a name" }

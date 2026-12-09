@@ -20,6 +20,8 @@ class OpenFoodFactsDataSource @Inject internal constructor(
      * @throws IOException when the service can't be reached or answers with an error.
      */
     suspend fun getProduct(barcode: String, languageCode: String): NetworkProduct? {
+        // Open Food Facts supports selecting fields. Request the current language plus the
+        // fallback names and image fields so a lookup can skip the rest of the product payload.
         val localizedName = "product_name_${languageCode.lowercase()}"
         val fields = listOf(localizedName, *BASE_FIELDS).joinToString(",")
 

@@ -45,6 +45,8 @@ object ExpiryText {
 
     private const val MAX_DAYS = 99_999L
 
+    // Both Compose and Android Resources render this same choice of string and plural count.
+    // Keep day-boundary wording here so notifications and on-screen labels agree.
     internal sealed interface Phrase {
         data class Text(@param:StringRes val id: Int) : Phrase
 

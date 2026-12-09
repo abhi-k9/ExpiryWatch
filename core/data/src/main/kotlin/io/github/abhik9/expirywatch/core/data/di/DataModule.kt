@@ -32,6 +32,10 @@ import io.github.abhik9.expirywatch.core.domain.repository.ShoppingRepository
 import io.github.abhik9.expirywatch.core.domain.repository.StorageLocationRepository
 import io.github.abhik9.expirywatch.core.domain.repository.UserSettingsRepository
 
+/**
+ * Connects the domain's repository interfaces to Android storage, scheduling and network adapters.
+ * When tracing a use case, find its constructor's interface here to locate the production implementation.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class DataModule {

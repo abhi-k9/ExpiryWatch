@@ -17,6 +17,7 @@ import io.github.abhik9.expirywatch.core.database.dao.ProductDao
 import io.github.abhik9.expirywatch.core.database.dao.ShoppingDao
 import javax.inject.Singleton
 
+/** Shares one database across the DAOs. [DefaultDataCallback] seeds labels when Room first creates the database. */
 @Module
 @InstallIn(SingletonComponent::class)
 internal object DatabaseModule {

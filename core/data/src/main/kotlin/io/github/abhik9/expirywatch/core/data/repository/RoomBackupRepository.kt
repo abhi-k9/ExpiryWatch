@@ -20,6 +20,11 @@ import io.github.abhik9.expirywatch.core.domain.repository.BackupRepository
 import java.io.IOException
 import javax.inject.Inject
 
+/**
+ * Reads all backed-up tables in one transaction so an edit during export cannot split a snapshot.
+ * Restore also replaces the tables in one transaction. The import use case handles DataStore's
+ * shopping aisle order after the database write completes.
+ */
 internal class RoomBackupRepository @Inject constructor(
     private val database: ExpiryWatchDatabase,
 ) : BackupRepository {
@@ -38,7 +43,8 @@ internal class RoomBackupRepository @Inject constructor(
 
     override suspend fun restore(snapshot: BackupSnapshot) = reportingFailures {
         database.withTransaction {
-            // A backup from before shopping lists keeps the current ones.
+            // Older files omit shopping. Keep the device's lists and match their labels by name
+            // before replacing the tables, because the incoming IDs can describe different labels.
             val shopping = snapshot.shopping ?: readShopping().relinkedTo(snapshot.categories, snapshot.locations)
 
             // Children first, so no foreign key points at a deleted row.

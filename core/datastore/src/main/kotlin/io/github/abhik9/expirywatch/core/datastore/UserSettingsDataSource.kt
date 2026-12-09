@@ -123,6 +123,8 @@ class UserSettingsDataSource @Inject constructor(
     private inline fun <reified E : Enum<E>> enumOrDefault(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
 
+    // These strings and stored enum names are part of the on-device format. Existing installs
+    // may lack newer keys, so toUserSettings supplies the corresponding UserSettings defaults.
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")

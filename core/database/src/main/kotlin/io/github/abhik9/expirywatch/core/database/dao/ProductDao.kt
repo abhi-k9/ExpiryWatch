@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import io.github.abhik9.expirywatch.core.database.model.ProductEntity
 
+/** Stores the defaults remembered for a barcode. Multiple inventory items can share them across shopping trips. */
 @Dao
 interface ProductDao {
     @Query("SELECT * FROM products WHERE barcode = :barcode")

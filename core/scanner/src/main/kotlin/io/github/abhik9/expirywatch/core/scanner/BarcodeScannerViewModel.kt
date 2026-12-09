@@ -57,6 +57,8 @@ class BarcodeScannerViewModel @Inject constructor(
     private val analysisExecutor = Executors.newSingleThreadExecutor()
     private val analyzer: BarcodeAnalyzer? = try {
         analyzerFactory.create { barcode ->
+            // A barcode can appear in consecutive frames before the UI handles the first result.
+            // Accept a single result until the screen consumes it.
             if (_detectedBarcode.compareAndSet(expect = null, update = barcode)) {
                 log.record { "scanner: barcode detected" }
             }

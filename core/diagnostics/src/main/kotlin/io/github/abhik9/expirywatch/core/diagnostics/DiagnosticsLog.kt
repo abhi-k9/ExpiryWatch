@@ -27,7 +27,8 @@ import kotlinx.coroutines.withContext
  * - Local: kept in the app's no-backup storage, it only leaves the device when the user exports it.
  * - Bounded: rotated into a single previous file once the current one reaches [maxFileBytes].
  * - Cheap when off: messages aren't even built.
- * - Never blocks: lines are written in order on a background thread.
+ * - [record] captures the caller's timestamp and thread name, then queues the disk write.
+ *   The crash handler uses [recordNow] to finish the write before the process exits.
  */
 @Singleton
 class DiagnosticsLog internal constructor(
