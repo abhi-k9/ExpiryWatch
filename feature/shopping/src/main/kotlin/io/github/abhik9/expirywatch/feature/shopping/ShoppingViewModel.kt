@@ -38,6 +38,8 @@ import java.time.Clock
 import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,7 +51,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 sealed interface ShoppingUiState {
     data object Loading : ShoppingUiState
@@ -109,6 +113,14 @@ class ShoppingViewModel @Inject constructor(
     /** The item being changed in the edit sheet, if any. */
     var editing by mutableStateOf<ShoppingItem?>(null)
         private set
+
+    var isLookingUp by mutableStateOf(false)
+        private set
+
+    // A shopper can scan several products before the catalog responds. All successful scans
+    // belong on this list, but only the most recent scan can ask the user to supply a name.
+    private val scanScope = viewModelScope + SupervisorJob(viewModelScope.coroutineContext.job)
+    private var latestScan = 0L
 
     /** A barcode scanned for a product that wasn't found, for what's typed next. */
     private var unknownBarcode: String? = null
@@ -191,7 +203,7 @@ class ShoppingViewModel @Inject constructor(
         // Cleared right away, so the next item can be typed while this one is saved.
         input = ""
         val withBarcode = unknownBarcode?.let { entry.copy(barcode = it) } ?: entry
-        unknownBarcode = null
+        clearScanFeedback()
         viewModelScope.launch {
             lastAdded = addToShoppingList(getShoppingList().id, withBarcode)
         }
@@ -203,8 +215,11 @@ class ShoppingViewModel @Inject constructor(
      */
     fun onBarcodeScanned(barcode: String) {
         lastAdded = null
-        scanProblem = null
-        viewModelScope.launch {
+        clearScanFeedback()
+        val scan = latestScan
+        isLookingUp = true
+        scanScope.launch {
+            val listId = getShoppingList().id
             when (val result = lookupProduct(barcode)) {
                 is ProductLookupResult.Found -> {
                     val product = result.product
@@ -214,15 +229,24 @@ class ShoppingViewModel @Inject constructor(
                         barcode = product.barcode,
                         category = categories.first().firstOrNull { it.id == product.categoryId },
                     )
-                    lastAdded = addToShoppingList(getShoppingList().id, entry)
+                    val added = addToShoppingList(listId, entry)
+                    if (scan == latestScan) lastAdded = added
                 }
 
-                else -> {
+                else -> if (scan == latestScan) {
                     unknownBarcode = barcode.trim()
                     scanProblem = result
                 }
             }
+            if (scan == latestScan) isLookingUp = false
         }
+    }
+
+    private fun clearScanFeedback() {
+        latestScan++
+        unknownBarcode = null
+        scanProblem = null
+        isLookingUp = false
     }
 
     /** Adds a product suggested to buy again, leaving what's typed as it is. */
@@ -278,13 +302,19 @@ class ShoppingViewModel @Inject constructor(
         viewModelScope.launch { shoppingRepository.restoreItems(listOf(item)) }
     }
 
-    fun switchToList(listId: Long) {
+    private fun leaveList() {
+        scanScope.coroutineContext.cancelChildren()
+        clearScanFeedback()
         lastAdded = null
+    }
+
+    fun switchToList(listId: Long) {
+        leaveList()
         viewModelScope.launch { settingsRepository.setShoppingListId(listId) }
     }
 
     fun createList(name: String) {
-        lastAdded = null
+        leaveList()
         viewModelScope.launch { createShoppingList(name) }
     }
 
@@ -302,7 +332,7 @@ class ShoppingViewModel @Inject constructor(
     }
 
     fun deleteList(listId: Long) {
-        lastAdded = null
+        leaveList()
         viewModelScope.launch { deleteShoppingList(listId) }
     }
 

@@ -3,6 +3,7 @@ package io.github.abhik9.expirywatch.feature.shopping
 import androidx.compose.runtime.snapshots.Snapshot
 import app.cash.turbine.test
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
+import io.github.abhik9.expirywatch.core.domain.repository.ProductCatalog
 import io.github.abhik9.expirywatch.core.domain.shopping.AddToShoppingListResult
 import io.github.abhik9.expirywatch.core.domain.shopping.AddToShoppingListUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.CreateShoppingListUseCase
@@ -36,6 +37,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -56,6 +58,7 @@ class ShoppingViewModelTest {
     private val settings = FakeUserSettingsRepository()
     private val getShoppingList = GetShoppingListUseCase(shopping, settings, "Shopping list", TestTime.clock)
     private val catalog = FakeProductCatalog()
+    private var lookupCatalog: ProductCatalog = catalog
     private val observeKnownProducts = ObserveKnownProductsUseCase(shopping, items, TestTime.clock)
 
     // Made on first use in a test, once the rule has set the main dispatcher its scope runs on.
@@ -79,7 +82,12 @@ class ShoppingViewModelTest {
             renameShoppingList = RenameShoppingListUseCase(shopping),
             deleteShoppingList = DeleteShoppingListUseCase(shopping, settings),
             dismissRestockSuggestion = DismissRestockSuggestionUseCase(settings, TestTime.clock),
-            lookupProduct = LookupProductUseCase(FakeProductHistoryRepository(), catalog, settings, EventLog.NONE),
+            lookupProduct = LookupProductUseCase(
+                FakeProductHistoryRepository(),
+                lookupCatalog,
+                settings,
+                EventLog.NONE,
+            ),
             shoppingRepository = shopping,
             settingsRepository = settings,
             clock = TestTime.clock,
@@ -221,6 +229,58 @@ class ShoppingViewModelTest {
             viewModel.undoRemove(bread)
             assertEquals(listOf(bread), awaitState { it.overview.toBuyCount == 1 }.overview.aisles.single().items)
         }
+    }
+
+    @Test
+    fun twoRecognizedScansAreBothAddedWhenResponsesArriveOutOfOrder() = runTest {
+        val first = CompletableDeferred<ProductInfo?>()
+        val second = CompletableDeferred<ProductInfo?>()
+        lookupCatalog = object : ProductCatalog {
+            override suspend fun find(barcode: String): ProductInfo? =
+                if (barcode == "12345678") first.await() else second.await()
+        }
+        viewModel.onBarcodeScanned("12345678")
+        viewModel.onBarcodeScanned("23456789")
+        second.complete(ProductInfo(barcode = "23456789", name = "Tea", source = ProductSource.OPEN_FOOD_FACTS))
+        first.complete(ProductInfo(barcode = "12345678", name = "Juice", source = ProductSource.OPEN_FOOD_FACTS))
+
+        withTimeout(5.seconds) { while (shopping.currentItems.size < 2) delay(10.milliseconds) }
+        assertEquals(setOf("Tea", "Juice"), shopping.currentItems.map { it.name }.toSet())
+        assertEquals("Tea", awaitLastAdded().item.name)
+    }
+
+    @Test
+    fun aSlowScanCannotAddItsResultToAnotherList() = runTest {
+        val response = CompletableDeferred<ProductInfo?>()
+        lookupCatalog = object : ProductCatalog {
+            override suspend fun find(barcode: String): ProductInfo? = response.await()
+        }
+        getShoppingList()
+        val other = shopping.createList("Pharmacy", TestTime.now)
+        viewModel.onBarcodeScanned("12345678")
+        assertTrue(viewModel.isLookingUp)
+        viewModel.switchToList(other)
+        response.complete(ProductInfo(barcode = "12345678", name = "Juice", source = ProductSource.OPEN_FOOD_FACTS))
+
+        assertEquals(false, viewModel.isLookingUp)
+        assertTrue(shopping.currentItems.isEmpty())
+        assertEquals(null, viewModel.scanProblem)
+    }
+
+    @Test
+    fun switchingListsClearsAnUnmatchedBarcodeBeforeManualEntry() = runTest {
+        val first = getShoppingList()
+        val other = shopping.createList("Pharmacy", TestTime.now)
+        viewModel.onBarcodeScanned("12345678")
+        assertEquals(ProductLookupResult.NotFound, viewModel.scanProblem)
+        viewModel.switchToList(other)
+        type("Bandages")
+        viewModel.add()
+
+        val added = awaitLastAdded().item
+        assertEquals(other, added.listId)
+        assertEquals(null, added.barcode)
+        assertTrue(shopping.getItems(first.id).isEmpty())
     }
 
     @Test

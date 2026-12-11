@@ -80,13 +80,18 @@ internal fun AddItemField(
     input: String,
     lastAdded: AddToShoppingListResult?,
     scanProblem: ProductLookupResult?,
+    isLookingUp: Boolean,
     onInputChange: (String) -> Unit,
     onAdd: () -> Unit,
     onScan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val typed = ShoppingEntry.parse(input)
-    val feedback = if (typed == null) lastAdded?.message() ?: scanProblem?.message() else null
+    val feedback = when {
+        isLookingUp -> stringResource(R.string.feature_shopping_scan_lookup)
+        typed == null -> lastAdded?.message() ?: scanProblem?.message()
+        else -> null
+    }
     val supportingText = when {
         feedback != null -> feedback
 
@@ -127,8 +132,6 @@ internal fun AddItemField(
                 } else {
                     Modifier
                 },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         },
         singleLine = true,
