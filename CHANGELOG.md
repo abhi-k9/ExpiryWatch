@@ -3,6 +3,19 @@
 What changed in each release of ExpiryWatch, newest first. The APKs are on the
 [releases page](https://github.com/abhi-k9/ExpiryWatch/releases).
 
+## 1.10.1 (2026-12-10)
+
+- Putting away a cart saves each eligible purchase once, even if two screens submit it. Purchases
+  edited, unchecked or removed while the form was open are skipped. A failed database write keeps
+  the form available to retry.
+- **Put away** scrolls to the first selected purchase missing an expiry date. Screen readers can
+  announce each date field’s label, value and validation error.
+- Shopping lists show progress during barcode lookup. Switching lists clears the pending lookup
+  and manual barcode so the next product goes onto the intended list with its own details.
+- Shopping suggestions reuse the current list’s product keys and keep only the highest ranked
+  matches needed for display. Opening an empty put-away cart skips the inventory history lookup.
+- Expiry labels refresh at local midnight across daylight-saving changes.
+
 ## 1.10.0 (2026-12-03)
 
 - Tap an individual expiry reminder to mark the item used up, mark it thrown away, snooze it for

@@ -55,6 +55,14 @@ selects the scanner implementation for each flavor.
   repository contract change, also update the [in-memory fake][fake-items] used by feature tests.
   Tests for `WhileSubscribed` state need a collector before asserting the latest value.
   [ItemsViewModelTest][items-vm-test] shows how to collect in the test’s background scope.
+- **Moving purchases into inventory.** The put-away form holds a snapshot so people can edit dates
+  and locations. At save time, compare each selected row with the live cart. The Room transaction
+  covers that comparison, the inventory and barcode writes, and removal of the saved rows. Use
+  the [domain tests][put-away-test] for draft selection and the [Room tests][room-test] for
+  rollback and simultaneous submissions.
+- **Updating a date-sensitive screen.** Use the date emitted by `ObserveTodayUseCase` for an open
+  screen. Its clock uses the duration to the next midnight in the local zone. The
+  [clock-change test][midnight-test] advances virtual time across both daylight-saving transitions.
 - **Changing stored data.** A Room table change needs a version and migration in
   [ExpiryWatchDatabase][db]. Run `./gradlew :core:database:kspDebugKotlin`, review the new
   [exported schema](core/database/schemas), and exercise an upgrade with [MigrationTest][migration].
@@ -64,6 +72,7 @@ selects the scanner implementation for each flavor.
 
 For the full set of tests, formatting and lint commands, see [Testing and checks](README.md#testing-and-checks).
 
+[midnight-test]: core/domain/src/test/kotlin/io/github/abhik9/expirywatch/core/domain/usecase/ObserveTodayUseCaseTest.kt
 [expiry]: core/model/src/main/kotlin/io/github/abhik9/expirywatch/core/model/ItemExpiry.kt
 [items-vm]: feature/items/src/main/kotlin/io/github/abhik9/expirywatch/feature/items/ItemsViewModel.kt
 [items-ui]: feature/items/src/main/kotlin/io/github/abhik9/expirywatch/feature/items/ItemsScreen.kt

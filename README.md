@@ -57,7 +57,8 @@ New contributors can [build a debug APK](#building) or [find the implementation 
     the list until you add or dismiss it. Put expired items on the list from the item list, with
     one tap for all of them, or from the editor.
   - **Put away** what you bought: the items in the cart become tracked items, with expiry dates
-    guessed from how long the product kept last time.
+    guessed from how long the product kept last time. If a selected item needs a date, **Put away**
+    scrolls to it. Items changed or removed since you opened the cart are skipped so you can review them.
   - Share a list as text, add items from text pasted or shared from another app, keep the screen on
     while shopping, and open the list from a launcher shortcut.
 - **Insights**: how much you used up versus threw away, a monthly trend and the most wasted
