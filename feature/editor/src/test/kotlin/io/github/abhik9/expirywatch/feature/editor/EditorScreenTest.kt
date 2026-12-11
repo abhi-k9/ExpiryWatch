@@ -1,9 +1,13 @@
 package io.github.abhik9.expirywatch.feature.editor
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotSelected
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,6 +55,19 @@ class EditorScreenTest {
         assertEquals("Milk", fixture.items.currentItems.single().name)
         assertEquals(EditorForm(categoryId = TestData.dairy.id, locationId = TestData.fridge.id), viewModel.form)
         composeRule.onNodeWithText("Saved Milk. Ready for another item.").assertExists()
+    }
+
+    @Test
+    fun theExpiryDateButtonAnnouncesItsStateAndOpensThePicker() {
+        val viewModel = fixture.viewModel()
+        composeRule.setContent { EditorRoute(openScanner = false, onDone = {}, viewModel = viewModel) }
+
+        val date = composeRule.onNodeWithContentDescription("Expiry date")
+        date.performScrollTo().assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "No date selected"))
+            .performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
+        date.assertExists()
     }
 
     @Test

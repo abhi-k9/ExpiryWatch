@@ -20,8 +20,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -38,11 +44,14 @@ fun DateField(
     latestSelectableDate: LocalDate? = null,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
+    val displayDate = date?.formatMedium().orEmpty()
+    val accessibleDate = displayDate.ifEmpty { stringResource(R.string.core_ui_no_date) }
     Box(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
-            value = date?.formatMedium().orEmpty(),
+            value = displayDate,
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth(),
+            // The overlay owns touch, keyboard and accessibility actions for the field.
+            modifier = Modifier.fillMaxWidth().focusProperties { canFocus = false }.clearAndSetSemantics {},
             readOnly = true,
             label = { Text(label) },
             trailingIcon = { Icon(Icons.Outlined.CalendarToday, contentDescription = null) },
@@ -58,6 +67,11 @@ fun DateField(
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .semantics {
+                    contentDescription = label
+                    stateDescription = accessibleDate
+                    if (isError && errorText != null) error(errorText)
+                }
                 .clickable(role = Role.Button, onClickLabel = label) { showPicker = true },
         )
     }
