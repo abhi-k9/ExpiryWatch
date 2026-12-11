@@ -68,21 +68,32 @@ fun suggestProducts(
     exclude: Set<String> = emptySet(),
     limit: Int = 8,
 ): List<KnownProduct> {
+    require(limit >= 0)
+    if (limit == 0) return emptyList()
     val typed = productKey(query)
     val candidates = known.asSequence().filter { it.key !in exclude }
     if (typed.isEmpty()) return candidates.filter { it.timesAdded > 0 }.take(limit).toList()
-    return candidates
-        .mapNotNull { product ->
-            val rank = when {
-                product.key.startsWith(typed) -> 0
-                product.key.split(' ').any { it.startsWith(typed) } -> 1
-                typed in product.key -> 2
-                else -> return@mapNotNull null
+
+    // Keep at most one row of suggestions per rank. Once the prefix slots fill, no later
+    // candidate can outrank them. Iteration order preserves purchase frequency within each rank.
+    val prefixes = mutableListOf<KnownProduct>()
+    val words = mutableListOf<KnownProduct>()
+    val substrings = mutableListOf<KnownProduct>()
+    val wordStart = " $typed"
+    for (product in candidates) {
+        val match = product.key.indexOf(typed)
+        if (match < 0) continue
+        when {
+            match == 0 -> {
+                prefixes.add(product)
+                if (prefixes.size == limit) return prefixes
             }
-            rank to product
+
+            product.key[match - 1] == ' ' || product.key.indexOf(wordStart, match + 1) >= 0 ->
+                if (words.size < limit) words.add(product)
+
+            else -> if (substrings.size < limit) substrings.add(product)
         }
-        .sortedBy { (rank, _) -> rank }
-        .take(limit)
-        .map { (_, product) -> product }
-        .toList()
+    }
+    return (prefixes + words + substrings).take(limit)
 }

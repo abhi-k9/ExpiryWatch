@@ -7,7 +7,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.abhik9.expirywatch.core.domain.productKey
 import io.github.abhik9.expirywatch.core.domain.repository.CategoryRepository
 import io.github.abhik9.expirywatch.core.domain.repository.ShoppingRepository
 import io.github.abhik9.expirywatch.core.domain.repository.UserSettingsRepository
@@ -149,10 +148,13 @@ class ShoppingViewModel @Inject constructor(
         snapshotFlow { input },
     ) { currentContent, known, text ->
         val listOverview = currentContent.overview
-        val onList = listOverview.aisles.flatMap { aisle -> aisle.items.map { productKey(it.name) } }.toSet()
         ShoppingUiState.Success(
             overview = listOverview,
-            suggestions = suggestProducts(ShoppingEntry.parse(text)?.name.orEmpty(), known, exclude = onList),
+            suggestions = suggestProducts(
+                ShoppingEntry.parse(text)?.name.orEmpty(),
+                known,
+                exclude = listOverview.toBuyKeys,
+            ),
             categories = currentContent.categories,
             lists = currentContent.lists,
             restock = currentContent.restock,

@@ -77,6 +77,18 @@ class KnownProductsTest {
     }
 
     @Test
+    fun laterPrefixesDisplaceSubstringMatchesWithoutLosingOrder() {
+        val names = listOf("Peppermint tea", "Jasmine mint tea", "Mint tea bags", "Mint tea leaves")
+        val catalog = names.map { KnownProduct(it) }
+        assertEquals(names.takeLast(2), suggestProducts("mint tea", catalog, limit = 2).map { it.name })
+        assertEquals(
+            listOf("Mint tea leaves", "Jasmine mint tea"),
+            suggestProducts("mint tea", catalog, exclude = setOf("mint tea bags"), limit = 2).map { it.name },
+        )
+        assertEquals(emptyList(), suggestProducts("mint", catalog, limit = 0))
+    }
+
+    @Test
     fun leavesOutWhatIsAlreadyOnTheList() {
         assertEquals(listOf("Oat milk", "Buttermilk"), suggest("milk", exclude = setOf("milk")))
         assertEquals(listOf("Oat milk", "Buttermilk", "Bread"), suggest("", exclude = setOf("MILK")))

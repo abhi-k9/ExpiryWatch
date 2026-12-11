@@ -23,6 +23,11 @@ data class ShoppingListOverview(
     val aisles: List<ShoppingAisle>,
     val inCart: List<ShoppingItem>,
 ) {
+    /** Product keys to exclude from suggestions. Shared by every keystroke until the overview changes. */
+    val toBuyKeys: Set<String> = buildSet {
+        for (aisle in aisles) aisle.items.mapTo(this) { productKey(it.name) }
+    }
+
     val toBuyCount: Int get() = aisles.sumOf { it.items.size }
 
     val isEmpty: Boolean get() = aisles.isEmpty() && inCart.isEmpty()
