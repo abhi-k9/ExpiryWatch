@@ -37,23 +37,30 @@ class GetPutAwayDraftsUseCase @Inject constructor(
     private val clock: Clock,
 ) {
     suspend operator fun invoke(listId: Long): List<PutAwayDraft> {
+        val cart = shoppingRepository.getItems(listId).filter { it.isChecked }
+        if (cart.isEmpty()) return emptyList()
+
         val today = LocalDate.now(clock)
-        val earlier = (
-            itemRepository.getActiveItems() +
-                itemRepository.observeFinishedItems(since = today.minusDays(LOOK_BACK_DAYS)).first()
-            ).groupBy { productKey(it.name) }
-        return shoppingRepository.getItems(listId)
-            .filter { it.isChecked }
-            .sortedWith(compareBy<ShoppingItem> { productKey(it.name) }.thenBy { it.id })
-            .map { bought ->
-                val lastTime = earlier[productKey(bought.name)]?.maxByOrNull { it.createdAt }
-                PutAwayDraft(
-                    bought = bought,
-                    expiryDate = lastTime?.shelfLifeDays(clock.zone)?.let(today::plusDays),
-                    location = bought.location ?: lastTime?.location,
-                    lastTime = lastTime,
-                )
-            }
+        val wanted = cart.mapTo(mutableSetOf()) { productKey(it.name) }
+        val latest = mutableMapOf<String, Item>()
+        // Only the most recent purchase of each cart product supplies defaults for this trip.
+        val active = itemRepository.getActiveItems()
+        val finished = itemRepository.observeFinishedItems(since = today.minusDays(LOOK_BACK_DAYS)).first()
+        for (item in active.asSequence() + finished.asSequence()) {
+            val key = productKey(item.name)
+            if (key !in wanted) continue
+            val previous = latest[key]
+            if (previous == null || item.createdAt > previous.createdAt) latest[key] = item
+        }
+        return cart.sortedWith(compareBy<ShoppingItem> { productKey(it.name) }.thenBy { it.id }).map { bought ->
+            val lastTime = latest[productKey(bought.name)]
+            PutAwayDraft(
+                bought = bought,
+                expiryDate = lastTime?.shelfLifeDays(clock.zone)?.let(today::plusDays),
+                location = bought.location ?: lastTime?.location,
+                lastTime = lastTime,
+            )
+        }
     }
 
     private companion object {
@@ -75,13 +82,20 @@ class PutAwayUseCase @Inject constructor(
     private val saveItem: SaveItemUseCase,
     private val shoppingRepository: ShoppingRepository,
 ) {
-    suspend operator fun invoke(drafts: List<PutAwayDraft>): Int {
-        val putAway = drafts.filter { draft ->
-            val item = draft.toItem() ?: return@filter false
-            saveItem(item) is SaveItemResult.Saved
+    suspend operator fun invoke(drafts: List<PutAwayDraft>): Int = shoppingRepository.withItemTransaction {
+        val saved = mutableSetOf<Long>()
+        for ((listId, selected) in drafts.groupBy { it.bought.listId }) {
+            val cart = shoppingRepository.getItems(listId).filter { it.isChecked }.associateBy { it.id }
+            for (draft in selected) {
+                val bought = draft.bought
+                // The form is a snapshot. A changed, unchecked or already put-away row needs a fresh draft.
+                if (bought.id in saved || cart[bought.id] != bought) continue
+                val item = draft.toItem() ?: continue
+                if (saveItem(item) is SaveItemResult.Saved) saved.add(bought.id)
+            }
         }
-        shoppingRepository.deleteItems(putAway.map { it.bought.id })
-        return putAway.size
+        shoppingRepository.deleteItems(saved)
+        saved.size
     }
 }
 

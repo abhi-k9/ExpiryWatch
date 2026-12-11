@@ -8,7 +8,10 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 interface ShoppingRepository {
-    /** Reads and updates shopping items and their purchase history together, rolling back on failure. */
+    /**
+     * Groups a cart change with its related writes. In Room the shopping, inventory and product
+     * repositories share this transaction, so putting purchases away can roll back as a unit.
+     */
     suspend fun <T> withItemTransaction(block: suspend () -> T): T
 
     /** All shopping lists, oldest first. */

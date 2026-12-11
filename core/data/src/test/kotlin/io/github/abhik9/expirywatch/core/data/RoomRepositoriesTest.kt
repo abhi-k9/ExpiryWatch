@@ -1,6 +1,7 @@
 package io.github.abhik9.expirywatch.core.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
@@ -15,7 +16,10 @@ import io.github.abhik9.expirywatch.core.database.ExpiryWatchDatabase
 import io.github.abhik9.expirywatch.core.domain.backup.BackupSnapshot
 import io.github.abhik9.expirywatch.core.domain.shopping.AddToShoppingListUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.ObserveKnownProductsUseCase
+import io.github.abhik9.expirywatch.core.domain.shopping.PutAwayDraft
+import io.github.abhik9.expirywatch.core.domain.shopping.PutAwayUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.ShoppingEntry
+import io.github.abhik9.expirywatch.core.domain.usecase.SaveItemUseCase
 import io.github.abhik9.expirywatch.core.model.Category
 import io.github.abhik9.expirywatch.core.model.CustomGroup
 import io.github.abhik9.expirywatch.core.model.Item
@@ -33,6 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -109,6 +114,34 @@ class RoomRepositoriesTest {
 
         assertEquals(5.0, shopping.getItems(list).single().quantity)
         assertEquals(2, shopping.findInHistory("rice")?.timesAdded)
+    }
+
+    @Test
+    fun failedPutAwayRollsBackInventoryAndBarcodeHistoryAndCanBeRetried() = runTest {
+        val db = newDatabase()
+        val items = RoomItemRepository(db, EventLog.NONE)
+        val shopping = RoomShoppingRepository(db, EventLog.NONE)
+        val products = RoomProductHistoryRepository(db.productDao())
+        val putAway = PutAwayUseCase(SaveItemUseCase(items, products, TestTime.clock), shopping)
+        val listId = shopping.createList("Cart", TestTime.now)
+        for (name in listOf("Tea", "Coffee")) {
+            shopping.upsertItem(
+                TestData.shoppingItem(name = name, listId = listId, category = null, checkedAt = TestTime.now)
+                    .copy(barcode = name),
+            )
+        }
+        val drafts = shopping.getItems(listId).map { PutAwayDraft(it, TestTime.today, null) }
+        // Simulate the selected storage location being deleted after the form opened.
+        val stale = drafts.last().copy(location = TestData.fridge)
+        assertFailsWith<SQLiteException> { putAway(listOf(drafts.first(), stale)) }
+        assertTrue(items.getActiveItems().isEmpty())
+        assertEquals(null, products.find(drafts.first().bought.name))
+        assertEquals(2, shopping.getItems(listId).size)
+
+        val attempts = List(2) { async { putAway(drafts) } }
+        assertEquals(listOf(0, 2), attempts.map { it.await() }.sorted())
+        assertEquals(2, items.getActiveItems().size)
+        assertTrue(shopping.getItems(listId).isEmpty())
     }
 
     @Test

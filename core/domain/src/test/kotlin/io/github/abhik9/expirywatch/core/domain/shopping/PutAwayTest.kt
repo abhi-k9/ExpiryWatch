@@ -64,6 +64,22 @@ class PutAwayTest {
     }
 
     @Test
+    fun staleOrReplayedDraftsLeaveTheCartAndInventoryConsistent() = runTest {
+        val tea = buy("Tea")
+        val coffee = buy("Coffee")
+        buy("Bread")
+        val drafts = getDrafts(listId = 1).map { it.copy(expiryDate = today) }
+        shopping.setChecked(listOf(tea), null)
+        shopping.upsertItem(shopping.currentItems.single { it.id == coffee }.copy(quantity = 3.0))
+
+        assertEquals(1, putAway(drafts + drafts))
+        assertEquals(0, putAway(drafts))
+        assertEquals(listOf("Bread"), items.currentItems.map { it.name })
+        assertEquals(setOf("Tea", "Coffee"), shopping.currentItems.map { it.name }.toSet())
+        assertEquals(3.0, shopping.currentItems.single { it.id == coffee }.quantity)
+    }
+
+    @Test
     fun putsAwayWhatHasAnExpiryDateAndTakesItOffTheList() = runTest {
         items.setItems(
             listOf(
