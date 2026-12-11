@@ -55,9 +55,19 @@ class PutAwayViewModelTest {
         viewModel.setLocation(milk, TestData.pantry)
         viewModel.save()
 
-        assertEquals(PutAwayState.Done(2), viewModel.state)
+        assertEquals(PutAwayState.Done(count = 2, skipped = 0), viewModel.state)
         assertEquals(listOf("Eggs"), shopping.currentItems.map { it.name })
         assertEquals(TestData.pantry, items.currentItems.single { it.name == "Milk" && it.id != 1L }.location)
+    }
+
+    @Test
+    fun reportsHowManySelectedRowsAreStillInTheCart() = runTest {
+        val listId = shopping.createList("Groceries", TestTime.now)
+        val milk = buy(listId, "Milk")
+        val model = viewModel(listId)
+        shopping.setChecked(listOf(milk), null)
+        model.save()
+        assertEquals(PutAwayState.Done(count = 0, skipped = 1), model.state)
     }
 
     @Test

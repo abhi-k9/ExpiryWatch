@@ -1,5 +1,6 @@
 package io.github.abhik9.expirywatch.feature.shopping.putaway
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,13 +33,17 @@ sealed interface PutAwayState {
     data object Loading : PutAwayState
 
     /** @property showErrors whether to point out the rows that still need an expiry date. */
-    data class Editing(val rows: List<PutAwayRow>, val showErrors: Boolean = false) : PutAwayState {
+    data class Editing(
+        val rows: List<PutAwayRow>,
+        val showErrors: Boolean = false,
+        val saveFailed: Boolean = false,
+    ) : PutAwayState {
         val canSave: Boolean get() = rows.any { it.included }
     }
 
     data object Saving : PutAwayState
 
-    data class Done(val count: Int) : PutAwayState
+    data class Done(val count: Int, val skipped: Int) : PutAwayState
 }
 
 /**
@@ -88,8 +93,19 @@ class PutAwayViewModel @AssistedInject constructor(
         }
         state = PutAwayState.Saving
         viewModelScope.launch {
-            state = PutAwayState.Done(putAway(chosen.map { it.draft }))
+            try {
+                val saved = putAway(chosen.map { it.draft })
+                state = PutAwayState.Done(count = saved, skipped = chosen.size - saved)
+            } catch (_: SQLiteException) {
+                // Room rolled back the transfer. Keep the dates and selections available for retry.
+                state = editing.copy(saveFailed = true)
+            }
         }
+    }
+
+    fun dismissSaveError() {
+        val editing = state as? PutAwayState.Editing ?: return
+        state = editing.copy(saveFailed = false)
     }
 
     @AssistedFactory

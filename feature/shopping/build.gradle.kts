@@ -8,4 +8,7 @@ android {
 
 dependencies {
     implementation(projects.core.scanner)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
