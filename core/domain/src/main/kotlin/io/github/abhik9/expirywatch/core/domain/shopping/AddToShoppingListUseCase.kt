@@ -35,49 +35,56 @@ class AddToShoppingListUseCase @Inject constructor(
     private val clock: Clock,
 ) {
     suspend operator fun invoke(listId: Long, entry: ShoppingEntry): AddToShoppingListResult =
-        // Two additions can target the same product. Keep the lookup, quantity change and
-        // history update in one transaction so each addition sees the previous one's result.
+        shoppingRepository.withItemTransaction { add(listId, entry) }
+
+    /** A scan can finish after its list was deleted. Check the destination inside the same transaction as the add. */
+    suspend fun addIfListExists(listId: Long, entry: ShoppingEntry): AddToShoppingListResult? =
         shoppingRepository.withItemTransaction {
-            val name = entry.name.trim()
-            require(name.isNotEmpty()) { "Can't add an item without a name" }
-            val now = Instant.now(clock)
-            val key = productKey(name)
-            val sameProduct = shoppingRepository.getItems(listId).filter { productKey(it.name) == key }
-            val toBuy = sameProduct.firstOrNull { !it.isChecked }
-            val inCart = sameProduct.firstOrNull { it.isChecked }
+            if (shoppingRepository.getLists().any { it.id == listId }) add(listId, entry) else null
+        }
 
-            val result = when {
-                toBuy != null -> AddToShoppingListResult.AlreadyOnList(toBuy.plus(entry).withDetailsFrom(entry))
+    /** Called inside a transaction so concurrent additions see each other's quantity and history updates. */
+    private suspend fun add(listId: Long, entry: ShoppingEntry): AddToShoppingListResult {
+        val name = entry.name.trim()
+        require(name.isNotEmpty()) { "Can't add an item without a name" }
+        val now = Instant.now(clock)
+        val key = productKey(name)
+        val sameProduct = shoppingRepository.getItems(listId).filter { productKey(it.name) == key }
+        val toBuy = sameProduct.firstOrNull { !it.isChecked }
+        val inCart = sameProduct.firstOrNull { it.isChecked }
 
-                inCart != null -> AddToShoppingListResult.BackOnList(
-                    inCart.copy(checkedAt = null, quantity = entry.quantity, unit = entry.unit).withDetailsFrom(entry),
+        val result = when {
+            toBuy != null -> AddToShoppingListResult.AlreadyOnList(toBuy.plus(entry).withDetailsFrom(entry))
+
+            inCart != null -> AddToShoppingListResult.BackOnList(
+                inCart.copy(checkedAt = null, quantity = entry.quantity, unit = entry.unit).withDetailsFrom(entry),
+            )
+
+            else -> {
+                val known = observeKnownProducts().first().firstOrNull { it.key == key }
+                AddToShoppingListResult.Added(
+                    ShoppingItem(
+                        listId = listId,
+                        name = known?.name ?: name,
+                        brand = entry.brand,
+                        barcode = entry.barcode,
+                        category = entry.category ?: known?.category,
+                        location = entry.location,
+                        quantity = entry.quantity,
+                        unit = entry.unit,
+                        note = entry.note,
+                        createdAt = now,
+                    ),
                 )
-
-                else -> {
-                    val known = observeKnownProducts().first().firstOrNull { it.key == key }
-                    AddToShoppingListResult.Added(
-                        ShoppingItem(
-                            listId = listId,
-                            name = known?.name ?: name,
-                            brand = entry.brand,
-                            barcode = entry.barcode,
-                            category = entry.category ?: known?.category,
-                            location = entry.location,
-                            quantity = entry.quantity,
-                            unit = entry.unit,
-                            note = entry.note,
-                            createdAt = now,
-                        ),
-                    )
-                }
-            }
-            val id = shoppingRepository.upsertItem(result.item)
-            shoppingRepository.rememberAdded(result.item.name, result.item.category, now)
-            when (result) {
-                is AddToShoppingListResult.Added -> result.copy(item = result.item.copy(id = id))
-                else -> result
             }
         }
+        val id = shoppingRepository.upsertItem(result.item)
+        shoppingRepository.rememberAdded(result.item.name, result.item.category, now)
+        return when (result) {
+            is AddToShoppingListResult.Added -> result.copy(item = result.item.copy(id = id))
+            else -> result
+        }
+    }
 
     /**
      * Adds the quantities when they're in the same unit. When they aren't, a plain "1" gives way to

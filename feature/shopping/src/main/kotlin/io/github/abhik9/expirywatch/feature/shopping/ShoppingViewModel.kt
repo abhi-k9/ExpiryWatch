@@ -123,7 +123,9 @@ class ShoppingViewModel @Inject constructor(
     private var latestScan = 0L
 
     /** A barcode scanned for a product that wasn't found, for what's typed next. */
-    private var unknownBarcode: String? = null
+    private data class UnmatchedScan(val barcode: String, val listId: Long)
+
+    private var unmatchedScan: UnmatchedScan? = null
 
     private val aisleOrder: Flow<List<Long>> = settingsRepository.settings
         .map { it.shoppingAisleOrder }
@@ -202,10 +204,12 @@ class ShoppingViewModel @Inject constructor(
     private fun add(entry: ShoppingEntry) {
         // Cleared right away, so the next item can be typed while this one is saved.
         input = ""
-        val withBarcode = unknownBarcode?.let { entry.copy(barcode = it) } ?: entry
+        val scanned = unmatchedScan
         clearScanFeedback()
         viewModelScope.launch {
-            lastAdded = addToShoppingList(getShoppingList().id, withBarcode)
+            val listId = getShoppingList().id
+            val product = if (scanned?.listId == listId) entry.copy(barcode = scanned.barcode) else entry
+            lastAdded = addToShoppingList(listId, product)
         }
     }
 
@@ -229,12 +233,12 @@ class ShoppingViewModel @Inject constructor(
                         barcode = product.barcode,
                         category = categories.first().firstOrNull { it.id == product.categoryId },
                     )
-                    val added = addToShoppingList(listId, entry)
+                    val added = addToShoppingList.addIfListExists(listId, entry)
                     if (scan == latestScan) lastAdded = added
                 }
 
                 else -> if (scan == latestScan) {
-                    unknownBarcode = barcode.trim()
+                    unmatchedScan = UnmatchedScan(barcode.trim(), listId)
                     scanProblem = result
                 }
             }
@@ -244,7 +248,7 @@ class ShoppingViewModel @Inject constructor(
 
     private fun clearScanFeedback() {
         latestScan++
-        unknownBarcode = null
+        unmatchedScan = null
         scanProblem = null
         isLookingUp = false
     }

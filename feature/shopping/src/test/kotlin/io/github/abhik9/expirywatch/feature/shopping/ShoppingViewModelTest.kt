@@ -268,6 +268,22 @@ class ShoppingViewModelTest {
     }
 
     @Test
+    fun deletingTheDestinationElsewhereDuringLookupLeavesNoOrphanRow() = runTest {
+        val response = CompletableDeferred<ProductInfo?>()
+        lookupCatalog = object : ProductCatalog {
+            override suspend fun find(barcode: String): ProductInfo? = response.await()
+        }
+        val listId = getShoppingList().id
+        viewModel.onBarcodeScanned("12345678")
+        shopping.deleteList(listId)
+        response.complete(ProductInfo(barcode = "12345678", name = "Juice", source = ProductSource.OPEN_FOOD_FACTS))
+
+        withTimeout(5.seconds) { while (viewModel.isLookingUp) delay(10.milliseconds) }
+        assertTrue(shopping.currentItems.isEmpty())
+        assertTrue(shopping.currentHistory.isEmpty())
+    }
+
+    @Test
     fun switchingListsClearsAnUnmatchedBarcodeBeforeManualEntry() = runTest {
         val first = getShoppingList()
         val other = shopping.createList("Pharmacy", TestTime.now)
