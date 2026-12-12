@@ -108,12 +108,20 @@ internal fun isOnSchedule(nextRun: ZonedDateTime, time: LocalTime, now: ZonedDat
  * since checks never run early.
  */
 internal fun lastOccurrence(time: LocalTime, now: ZonedDateTime): ZonedDateTime {
-    val today = now.with(time)
-    return if (today.isAfter(now)) now.minusDays(1).with(time) else today
+    val today = now.occurrence(time)
+    return if (today.isAfter(now)) now.occurrence(time, -1) else today
 }
 
 /** The next moment after [now] at [time]; on a day when the clocks skip [time], just after the gap. */
 internal fun nextOccurrence(time: LocalTime, now: ZonedDateTime): ZonedDateTime {
-    val today = now.with(time)
-    return if (today.isAfter(now)) today else now.plusDays(1).with(time)
+    val today = now.occurrence(time)
+    return if (today.isAfter(now)) today else now.occurrence(time, 1)
 }
+
+/**
+ * Resolve the local date and time together. During a repeated hour, atZone always chooses the
+ * first occurrence. Calling now.with(time) would inherit the check's offset and could identify
+ * a second reminder for the same date. A missing time still shifts forward by the gap.
+ */
+private fun ZonedDateTime.occurrence(time: LocalTime, daysFromToday: Long = 0): ZonedDateTime =
+    toLocalDate().plusDays(daysFromToday).atTime(time).atZone(zone)

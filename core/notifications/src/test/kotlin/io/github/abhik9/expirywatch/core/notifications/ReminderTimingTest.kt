@@ -44,6 +44,16 @@ class ReminderTimingTest {
     }
 
     @Test
+    fun theRepeatedHourHasOneReminderForTheEntireLocalDay() {
+        val time = LocalTime.of(1, 30)
+        val first = at("2026-11-01T01:30").withEarlierOffsetAtOverlap()
+        val second = first.withLaterOffsetAtOverlap()
+        assertEquals(first, lastOccurrence(time, second.plusMinutes(5)))
+        assertEquals(first, lastOccurrence(time, second.minusMinutes(10)))
+        assertEquals(at("2026-11-02T01:30"), nextOccurrence(time, second.minusMinutes(10)))
+    }
+
+    @Test
     fun theNextReminderIsOnSchedule() {
         assertTrue(isOnSchedule(at("2026-10-02T09:00"), nine, now = at("2026-10-02T00:14")))
         // WorkManager counts from when the previous run ended, a few seconds after the hour.
