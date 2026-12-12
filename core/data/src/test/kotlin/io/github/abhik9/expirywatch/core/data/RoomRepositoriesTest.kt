@@ -19,6 +19,8 @@ import io.github.abhik9.expirywatch.core.domain.shopping.ObserveKnownProductsUse
 import io.github.abhik9.expirywatch.core.domain.shopping.PutAwayDraft
 import io.github.abhik9.expirywatch.core.domain.shopping.PutAwayUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.ShoppingEntry
+import io.github.abhik9.expirywatch.core.domain.usecase.AdditionalDate
+import io.github.abhik9.expirywatch.core.domain.usecase.SaveItemResult
 import io.github.abhik9.expirywatch.core.domain.usecase.SaveItemUseCase
 import io.github.abhik9.expirywatch.core.model.Category
 import io.github.abhik9.expirywatch.core.model.CustomGroup
@@ -67,6 +69,53 @@ class RoomRepositoriesTest {
         items.upsert(items.observeItem(id).first()!!.copy(name = "Oat milk"))
 
         assertEquals(listOf("Oat milk"), items.getActiveItems().map { it.name })
+    }
+
+    @Test
+    fun aStaleEditorSaveCannotUndoAFinishOrClearASnooze() = runTest {
+        val db = newDatabase()
+        val items = RoomItemRepository(db, EventLog.NONE)
+        val save = SaveItemUseCase(items, RoomProductHistoryRepository(db.productDao()), TestTime.clock)
+        val id = items.upsert(TestData.item(category = null, location = null))
+        val draft = items.getActiveItems().single()
+        items.snoozeReminders(listOf(id), TestTime.today.plusDays(7))
+        items.updateStatus(id, ItemStatus.WASTED, TestTime.today)
+
+        assertEquals(SaveItemResult.Conflict, save(draft.copy(name = "Updated"), original = draft))
+        val after = items.observeItem(id).first()!!
+        assertEquals(ItemStatus.WASTED, after.status)
+        assertEquals(TestTime.today, after.finishedDate)
+        assertEquals(TestTime.today.plusDays(7), after.remindersSnoozedUntil)
+    }
+
+    @Test
+    fun aDeletedDraftCannotCreateExtraPackagesOrBarcodeHistory() = runTest {
+        val db = newDatabase()
+        val items = RoomItemRepository(db, EventLog.NONE)
+        val history = RoomProductHistoryRepository(db.productDao())
+        val save = SaveItemUseCase(items, history, TestTime.clock)
+        val id = items.upsert(TestData.item(category = null, location = null))
+        val draft = items.getActiveItems().single()
+        val changed = draft.copy(barcode = "12345678")
+        items.delete(id)
+
+        val result = save(changed, listOf(AdditionalDate(TestTime.today, 3.0)), original = draft)
+        assertEquals(SaveItemResult.Conflict, result)
+        assertTrue(items.getActiveItems().isEmpty())
+        assertEquals(null, history.find("12345678"))
+    }
+
+    @Test
+    fun onlyTheFirstEditOfTheSameSnapshotCanAddPackages() = runTest {
+        val db = newDatabase()
+        val items = RoomItemRepository(db, EventLog.NONE)
+        val save = SaveItemUseCase(items, RoomProductHistoryRepository(db.productDao()), TestTime.clock)
+        val id = items.upsert(TestData.item(category = null, location = null))
+        val draft = items.getActiveItems().single()
+        val extra = listOf(AdditionalDate(TestTime.today.plusDays(1), 2.0))
+        assertEquals(SaveItemResult.Saved(id), save(draft.copy(name = "First edit"), extra, original = draft))
+        assertEquals(SaveItemResult.Conflict, save(draft.copy(name = "Second edit"), extra, original = draft))
+        assertEquals(listOf("First edit", "First edit"), items.getActiveItems().map { it.name })
     }
 
     @Test

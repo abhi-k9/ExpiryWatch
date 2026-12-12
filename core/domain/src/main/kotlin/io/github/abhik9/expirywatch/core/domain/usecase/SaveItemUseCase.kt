@@ -26,6 +26,9 @@ sealed interface SaveItemResult {
     data class Saved(val itemId: Long) : SaveItemResult
 
     data class Invalid(val errors: Set<ItemValidationError>) : SaveItemResult
+
+    /** The draft no longer matches the item in storage. No packages or barcode history were saved. */
+    data object Conflict : SaveItemResult
 }
 
 object ItemValidator {
@@ -64,7 +67,13 @@ class SaveItemUseCase @Inject constructor(
     private val productHistoryRepository: ProductHistoryRepository,
     private val clock: Clock,
 ) {
-    suspend operator fun invoke(item: Item, additionalDates: List<AdditionalDate> = emptyList()): SaveItemResult {
+    /** An edit must include the snapshot that seeded the form, before any user changes. */
+    suspend operator fun invoke(
+        item: Item,
+        additionalDates: List<AdditionalDate> = emptyList(),
+        original: Item? = null,
+    ): SaveItemResult {
+        require((original?.id ?: 0L) == item.id) { "Editing an item requires its original snapshot" }
         val now = Instant.now(clock)
         val cleaned = item.cleaned()
         val toSave = cleaned.copy(
@@ -87,12 +96,17 @@ class SaveItemUseCase @Inject constructor(
         val errors = all.flatMapTo(mutableSetOf(), ItemValidator::validate)
         if (errors.isNotEmpty()) return SaveItemResult.Invalid(errors)
 
-        val ids = itemRepository.upsertAll(all)
+        val savedId = if (original == null) {
+            itemRepository.upsertAll(all).first()
+        } else {
+            if (!itemRepository.updateIfUnchanged(original, toSave, additionalItems)) return SaveItemResult.Conflict
+            toSave.id
+        }
 
         toSave.barcode?.let { barcode ->
             productHistoryRepository.remember(toSave.toProductInfo(barcode))
         }
-        return SaveItemResult.Saved(ids.first())
+        return SaveItemResult.Saved(savedId)
     }
 
     private fun Item.cleaned(): Item = copy(

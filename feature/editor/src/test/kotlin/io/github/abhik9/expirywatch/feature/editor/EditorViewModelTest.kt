@@ -38,6 +38,23 @@ class EditorViewModelTest {
     private fun viewModel(key: EditorNavKey = EditorNavKey()) = fixture.viewModel(key)
 
     @Test
+    fun anOlderDraftCannotReopenAnItemFinishedFromAReminder() = runTest {
+        items.setItems(listOf(TestData.item(id = 5)))
+        val editor = viewModel(EditorNavKey(itemId = 5))
+        editor.updateForm { it.copy(notes = "New note") }
+        items.updateStatus(5, ItemStatus.CONSUMED, TestTime.today)
+        editor.save()
+
+        assertEquals(EditorEvent.Conflict, editor.events.first())
+        assertEquals("New note", editor.form.notes)
+        assertTrue(editor.hasUnsavedChanges)
+        assertFalse(editor.isSaving)
+        val recorded = items.currentItems.single()
+        assertEquals(ItemStatus.CONSUMED, recorded.status)
+        assertEquals(TestTime.today, recorded.finishedDate)
+    }
+
+    @Test
     fun requiresNameAndExpiryDate() = runTest {
         val viewModel = viewModel()
 

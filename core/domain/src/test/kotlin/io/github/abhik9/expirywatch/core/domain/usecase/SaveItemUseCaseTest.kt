@@ -52,7 +52,9 @@ class SaveItemUseCaseTest {
     @Test
     fun keepsCreationTimeOfExistingItems() = runTest {
         val created = Instant.parse("2025-01-01T00:00:00Z")
-        saveItem(TestData.item(id = 7).copy(createdAt = created))
+        val original = TestData.item(id = 7).copy(createdAt = created)
+        items.setItems(listOf(original))
+        saveItem(original.copy(name = "Milk"), original = original)
 
         val saved = items.currentItems.single()
         assertEquals(created, saved.createdAt)
@@ -97,7 +99,9 @@ class SaveItemUseCaseTest {
     @Test
     fun additionalDatesOfAnExistingItemAreNewEntries() = runTest {
         val created = Instant.parse("2025-01-01T00:00:00Z")
-        saveItem(TestData.item(id = 7).copy(createdAt = created), listOf(AdditionalDate(TestTime.today, 1.0)))
+        val original = TestData.item(id = 7).copy(createdAt = created)
+        items.setItems(listOf(original))
+        saveItem(original, listOf(AdditionalDate(TestTime.today, 1.0)), original = original)
 
         val (existing, added) = items.currentItems.partition { it.id == 7L }
         assertEquals(created, existing.single().createdAt)

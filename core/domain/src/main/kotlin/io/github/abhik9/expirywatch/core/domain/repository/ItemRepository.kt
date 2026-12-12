@@ -25,6 +25,12 @@ interface ItemRepository {
     /** Saves all of [items] like [upsert], or none of them if one fails. Returns their ids in order. */
     suspend fun upsertAll(items: List<Item>): List<Long>
 
+    /**
+     * Replaces [original] and adds the extra packages in one transaction. Returns false without
+     * writing anything if the item changed or disappeared while the editor was open.
+     */
+    suspend fun updateIfUnchanged(original: Item, updated: Item, additional: List<Item>): Boolean
+
     /** Moves between stock and history. Returns false if the item is missing or already on that side. */
     suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean
 

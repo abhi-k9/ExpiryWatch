@@ -99,6 +99,11 @@ internal fun EditorRoute(
             when (event) {
                 EditorEvent.Done -> onDone()
 
+                EditorEvent.Conflict -> snackbarHostState.showSnackbar(
+                    message = resources.getString(R.string.feature_editor_conflict),
+                    withDismissAction = true,
+                )
+
                 is EditorEvent.ReadyForNextItem -> {
                     resetKey++
                     snackbarHostState.showSnackbar(

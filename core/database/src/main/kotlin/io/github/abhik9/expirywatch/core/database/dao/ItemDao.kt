@@ -42,6 +42,10 @@ interface ItemDao {
     @Query("SELECT * FROM items")
     suspend fun getAllPopulated(): List<PopulatedItem>
 
+    // Editors compare stored columns only. Renaming a related label need not invalidate a draft.
+    @Query("SELECT * FROM items WHERE id = :id")
+    suspend fun getById(id: Long): ItemEntity?
+
     @Query("SELECT * FROM items")
     suspend fun getAll(): List<ItemEntity>
 

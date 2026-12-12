@@ -45,6 +45,16 @@ internal class RoomItemRepository @Inject constructor(
     override suspend fun upsertAll(items: List<Item>): List<Long> =
         database.withTransaction { items.map { upsert(it) } }
 
+    override suspend fun updateIfUnchanged(original: Item, updated: Item, additional: List<Item>): Boolean =
+        database.withTransaction {
+            // Status, snooze and group updates do not bump updatedAt. Compare the complete row
+            // under the same write lock as the save, including all additional expiry dates.
+            if (itemDao.getById(original.id) != original.asEntity()) return@withTransaction false
+            upsert(updated)
+            additional.forEach { upsert(it) }
+            true
+        }
+
     override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean {
         val changed = itemDao.updateStatus(id, status, finishedDate) != 0
         if (changed) log.record { "items: #$id is now $status" }

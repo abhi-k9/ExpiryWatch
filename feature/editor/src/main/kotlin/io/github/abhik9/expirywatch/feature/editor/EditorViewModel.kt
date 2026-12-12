@@ -123,6 +123,9 @@ sealed interface EditorEvent {
     /** The item was saved, deleted or finished: the editor should close. */
     data object Done : EditorEvent
 
+    /** Keep the draft available to copy when another action changed the stored item. */
+    data object Conflict : EditorEvent
+
     /** A new item was saved and the form is ready for another one. */
     data class ReadyForNextItem(val savedName: String) : EditorEvent
 
@@ -248,7 +251,7 @@ class EditorViewModel @AssistedInject constructor(
             val additionalDates = submitted.additionalDates.mapNotNull { row ->
                 row.quantityText.parseQuantity()?.let { AdditionalDate(row.expiryDate, it) }
             }
-            when (val result = saveItem(item, additionalDates)) {
+            when (val result = saveItem(item, additionalDates, original = existingItem)) {
                 is SaveItemResult.Saved -> {
                     if (addAnother) {
                         // A lookup for the previous product must never fill the next item's form.
@@ -263,6 +266,8 @@ class EditorViewModel @AssistedInject constructor(
                         _events.send(EditorEvent.Done)
                     }
                 }
+
+                SaveItemResult.Conflict -> _events.send(EditorEvent.Conflict)
 
                 is SaveItemResult.Invalid -> errors = result.errors.map(::toEditorError).toSet()
             }

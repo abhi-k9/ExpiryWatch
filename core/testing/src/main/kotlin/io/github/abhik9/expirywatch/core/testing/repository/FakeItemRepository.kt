@@ -51,6 +51,14 @@ class FakeItemRepository(
 
     override suspend fun upsertAll(items: List<Item>): List<Long> = items.map { upsert(it) }
 
+    override suspend fun updateIfUnchanged(original: Item, updated: Item, additional: List<Item>): Boolean {
+        // Publish the whole batch in one emission, just as a Room transaction would.
+        val snapshot = items.value
+        if (snapshot[original.id] != original) return false
+        val changes = additional.map { it.copy(id = nextId++) } + updated
+        return items.compareAndSet(snapshot, snapshot + changes.associateBy { it.id })
+    }
+
     override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean {
         // Match the DAO's conditional update. Two callers can finish the same row concurrently,
         // but only the first transition from active to finished reports a change.
