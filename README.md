@@ -148,7 +148,10 @@ The app follows a layered, multi-module architecture with unidirectional data fl
 2. `FinishItemUseCase` records the outcome and local finish date on the existing Room row.
    `ItemDao.updateStatus` changes an active row once, so replaying an old action preserves the
    recorded outcome. Active inventory, dated statistics and all-time History each observe their
-   own query. History loads when opened and shows undated records last.
+   own query. History loads when opened and shows undated records last. Its search uses the
+   same matching rules as inventory and keeps a separate search term. See the
+   [editor walkthrough](CONTRIBUTING.md#trace-an-edit-from-the-form-to-room) for what happens
+   when a reminder finishes an item while its editor is open.
 3. A finish from the inventory list emits `ItemsEvent.ItemFinished`. The screen replaces the
    preceding finish snackbar. Undo and History’s restore action both call `RestoreItemUseCase`,
    which puts that row back in stock and clears the finish date.
@@ -219,7 +222,11 @@ replacing any data, and drops values the editor would reject, such as a negative
 files, from before shopping lists, still import; they keep the shopping lists on the device, moved
 to the restored categories and locations of the same name. Fields added since, such as groups,
 reminder snoozes, prices and per-item reminder lead times, are optional, so older files read as not
-having them. Automatic backups use the same format, in files named
+having them. A file containing only a format and version is rejected. An intentionally empty
+export includes an empty `items` array. If saving the shopping aisle order fails after a restore,
+the restored inventory stays in place. Open **Shopping → Arrange aisles** to set the order again.
+
+Automatic backups use the same format, in files named
 `expirywatch-auto-backup-YYYY-MM-DD.json`.
 
 ## Diagnostics

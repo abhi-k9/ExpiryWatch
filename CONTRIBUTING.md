@@ -31,6 +31,8 @@ events such as an Undo prompt. The Compose tests drive the same route under Robo
 | --- | --- | --- |
 | What opens from a reminder or shortcut | [Deep-link parser][deep-link], [back-stack handling][navigator], [app shell and reminder sheet entry][shell] | [DeepLinkTest][deep-link-test], [ReminderItemSheetTest][sheet-test] |
 | When the daily reminder fires and what its buttons do | [ReminderCheck][reminder], [ReminderActions][actions] | [ReminderCheckTest][reminder-test], [ReminderActionsTest][actions-test] |
+| A field, validation rule or save action | [EditorScreen][editor-screen], [EditorViewModel][editor-vm], [SaveItemUseCase][save-item] | [Compact screen and navigation tests][editor-ui-test], [draft tests][editor-vm-test] |
+| Inventory ordering and History search | [Overview builder][overview], [shared matching rules][search], [History rows][history] | [Grouping and sorting tests][overview-test], [search and restock tests][items-screen-test] |
 | What a barcode fills in | [EditorViewModel][editor-vm], [local and online lookup order][lookup] | [LookupProductUseCaseTest][lookup-test], [network responses][network-test] |
 | How quantities merge or bought items enter inventory | [AddToShoppingListUseCase][add], [put-away drafts and save][put-away] | [concurrent additions in Room][room-test], [PutAwayTest][put-away-test] |
 | Which outcomes count in a chart | [history query window][insight-window], [InsightsCalculator][insights] | [InsightsCalculatorTest][insights-test] |
@@ -41,6 +43,31 @@ The [module overview](README.md#architecture) lists the remaining modules. For b
 start with [the version catalog](gradle/libs.versions.toml). Shared Android and Kotlin settings
 live in [build-logic](build-logic/convention/src/main/kotlin). The [app build file](app/build.gradle.kts)
 selects the scanner implementation for each flavor.
+
+## Trace an edit from the form to Room
+
+1. Open an item and change its notes. [EditorViewModel][editor-vm] reads one snapshot and
+   keeps the draft separate. An external update cannot replace text while someone is typing.
+   [Formatting][numbers] keeps the full decimal value in an editable field, even when the
+   list displays a shorter number.
+2. Press Save. The ViewModel validates all fields synchronously. Extra packages use stable row
+   keys so an error stays with its package after another row is removed. [EditorScreen][editor-screen]
+   scrolls to the first error for that attempt. If you add a field, include its position in that
+   order and test both Save buttons with the keyboard and a compact display.
+3. [SaveItemUseCase][save-item] validates the batch. For an edit, [RoomItemRepository][room-items]
+   compares the original row with the stored row inside the write transaction. A finish, snooze
+   or group change can leave the edit timestamp unchanged, so comparing timestamps would miss
+   a conflict. A conflict keeps the draft open and skips the extra packages and barcode history.
+4. To reproduce the race, open a draft, mark the same item used up from a reminder, then save
+   the draft. Check that the finish date remains in History. The [Room tests][room-test] also
+   cover deletion during an edit and two edits made from the same snapshot.
+
+Run these checks from the repository root after changing the editor.
+
+```sh
+./gradlew :feature:editor:testDebugUnitTest :core:domain:test
+./gradlew :core:data:testDebugUnitTest --tests '*RoomRepositoriesTest'
+```
 
 ## Work across modules
 
@@ -63,12 +90,17 @@ selects the scanner implementation for each flavor.
 - **Updating a date-sensitive screen.** Use the date emitted by `ObserveTodayUseCase` for an open
   screen. Its clock uses the duration to the next midnight in the local zone. The
   [clock-change test][midnight-test] advances virtual time across both daylight-saving transitions.
+  The [reminder timing tests][reminder-timing] check the daily alarm separately. A skipped local
+  time moves forward by the gap. A repeated local time uses its first occurrence for the whole day.
 - **Changing stored data.** A Room table change needs a version and migration in
   [ExpiryWatchDatabase][db]. Run `./gradlew :core:database:kspDebugKotlin`, review the new
   [exported schema](core/database/schemas), and exercise an upgrade with [MigrationTest][migration].
   Exported backup JSON has its own version and records. For a field that belongs in a backup,
   check old-file decoding and a restore into Room. [Backup codec][codec] ·
   [format compatibility tests][codec-test] · [repository restore tests][room-test]
+  The [import tests][backup-test] also simulate a failed aisle-order write. Room has already
+  committed the restored data when DataStore saves this preference, so the UI reports which
+  setting still needs attention.
 
 For the full set of tests, formatting and lint commands, see [Testing and checks](README.md#testing-and-checks).
 
@@ -115,3 +147,15 @@ For the full set of tests, formatting and lint commands, see [Testing and checks
 [migration]: core/database/src/test/kotlin/io/github/abhik9/expirywatch/core/database/MigrationTest.kt
 [codec]: core/domain/src/main/kotlin/io/github/abhik9/expirywatch/core/domain/backup/BackupCodec.kt
 [codec-test]: core/domain/src/test/kotlin/io/github/abhik9/expirywatch/core/domain/backup/BackupCodecTest.kt
+[editor-screen]: feature/editor/src/main/kotlin/io/github/abhik9/expirywatch/feature/editor/EditorScreen.kt
+[editor-ui-test]: feature/editor/src/test/kotlin/io/github/abhik9/expirywatch/feature/editor/EditorScreenTest.kt
+[editor-vm-test]: feature/editor/src/test/kotlin/io/github/abhik9/expirywatch/feature/editor/EditorViewModelTest.kt
+[save-item]: core/domain/src/main/kotlin/io/github/abhik9/expirywatch/core/domain/usecase/SaveItemUseCase.kt
+[numbers]: core/ui/src/main/kotlin/io/github/abhik9/expirywatch/core/ui/Formatting.kt
+[reminder-timing]: core/notifications/src/test/kotlin/io/github/abhik9/expirywatch/core/notifications/ReminderTimingTest.kt
+[overview]: core/domain/src/main/kotlin/io/github/abhik9/expirywatch/core/domain/usecase/ObserveItemsUseCase.kt
+[search]: core/domain/src/main/kotlin/io/github/abhik9/expirywatch/core/domain/usecase/ItemSearch.kt
+[history]: feature/items/src/main/kotlin/io/github/abhik9/expirywatch/feature/items/ItemHistoryScreen.kt
+[overview-test]: core/domain/src/test/kotlin/io/github/abhik9/expirywatch/core/domain/usecase/ItemsOverviewTest.kt
+[items-screen-test]: feature/items/src/test/kotlin/io/github/abhik9/expirywatch/feature/items/ItemsScreenTest.kt
+[backup-test]: core/domain/src/test/kotlin/io/github/abhik9/expirywatch/core/domain/usecase/BackupUseCasesTest.kt
