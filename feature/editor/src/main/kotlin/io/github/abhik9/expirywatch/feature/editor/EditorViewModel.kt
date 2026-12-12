@@ -334,13 +334,19 @@ class EditorViewModel @AssistedInject constructor(
         }
     }
 
-    // Looks the labels up in the repositories rather than in [labels], which is only kept up to date
-    // while the UI collects it.
+    // The UI's labels flow may be inactive. Read only the selected labels from their repositories
+    // so an unlabelled item can be saved without starting three extra Room queries.
     private suspend fun buildItem(form: EditorForm, expiryDate: LocalDate): Item {
         val base = existingItem ?: Item(name = "", expiryDate = expiryDate)
-        val category = categoryRepository.observeCategories().first().find { it.id == form.categoryId }
-        val location = locationRepository.observeLocations().first().find { it.id == form.locationId }
-        val group = groupRepository.observeGroups().first().find { it.id == form.groupId }
+        val category = form.categoryId?.let { id ->
+            categoryRepository.observeCategories().first().find { it.id == id }
+        }
+        val location = form.locationId?.let { id ->
+            locationRepository.observeLocations().first().find { it.id == id }
+        }
+        val group = form.groupId?.let { id ->
+            groupRepository.observeGroups().first().find { it.id == id }
+        }
         return base.copy(
             name = form.name,
             brand = form.brand,
