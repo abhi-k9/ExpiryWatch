@@ -14,8 +14,9 @@ New contributors can [build a debug APK](#building) or [find the implementation 
   orders.
 - **Swipe to finish**. Swipe right when an item is used up or left when it is thrown away.
   Undo acts on the latest finish. Open **My items → History** to see earlier outcomes, restore
-  an item to stock, or add its quantity to the current shopping list. History includes items
-  finished in previous versions. Deleting an item in the editor has its own Undo prompt.
+  an item to stock, or add its quantity to the current shopping list. Search History by name,
+  brand, barcode, notes, category, location or group. Adding a product to shopping leaves its
+  outcome in History. Deleting an item in the editor has its own Undo prompt.
 - **Your own groups**: put items in groups you name, such as "Camping kit" or "Baby", whatever
   their category. The list folds each group into one row with its emoji, how many items it holds
   and which expires next; tap it to see them, in the list's sort order. Search finds items by their

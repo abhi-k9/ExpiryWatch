@@ -182,8 +182,13 @@ internal fun ItemsRoute(
         val history by viewModel.history.collectAsStateWithLifecycle(initialValue = null)
         ItemHistoryScreen(
             items = history,
+            searchText = viewModel.historySearchText,
+            onSearchTextChange = viewModel::onHistorySearchChange,
             snackbarHostState = snackbarHostState,
-            onBack = { showHistory = false },
+            onBack = {
+                viewModel.onHistorySearchChange("")
+                showHistory = false
+            },
             onAdd = { viewModel.addToShoppingList(listOf(it)) },
             onRestore = viewModel::undoFinish,
         )

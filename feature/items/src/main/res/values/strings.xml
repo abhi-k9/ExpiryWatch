@@ -2,6 +2,7 @@
 <resources>
     <string name="feature_items_title">My items</string>
     <string name="feature_items_history">History</string>
+    <string name="feature_items_history_no_results">Try another name, brand or location.</string>
     <string name="feature_items_history_empty">No finished items yet</string>
     <string name="feature_items_history_hint">Items appear here when you mark them used up or thrown away.</string>
     <string name="feature_items_history_add">Add %s to shopping list</string>

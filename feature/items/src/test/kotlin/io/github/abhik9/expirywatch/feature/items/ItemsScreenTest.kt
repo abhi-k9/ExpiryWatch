@@ -100,6 +100,31 @@ class ItemsScreenTest {
     }
 
     @Test
+    fun searchHistoryByBrandAndRestockOnlyTheMatchingProduct() {
+        val original = fixture.items.currentItems.first().copy(
+            status = ItemStatus.CONSUMED,
+            finishedDate = TestTime.today,
+        )
+        fixture.items.setItems(listOf(original.copy(brand = "Crème"), original.copy(id = 2, brand = "Meadow")))
+        showItems()
+        composeRule.onNodeWithText("History").performClick()
+        composeRule.onNodeWithContentDescription("Search").performClick()
+        composeRule.onNodeWithText("Search items").performTextInput("milk creme")
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Milk · Meadow").fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Add Milk · Crème to shopping list").performClick()
+        composeRule.waitForIdle()
+        assertEquals("Crème", fixture.shopping.currentItems.single().brand)
+        assertEquals(2, fixture.items.currentItems.size)
+        composeRule.onNodeWithContentDescription("Clear search").performClick()
+        composeRule.onNodeWithText("Milk · Meadow").assertExists()
+        composeRule.onNodeWithContentDescription("Close search").performClick()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithText("History").assertExists()
+    }
+
+    @Test
     fun historyCanRestockAndRestoreAnItemEvenWhenInventoryIsEmpty() {
         val milk = fixture.items.currentItems.first().copy(status = ItemStatus.CONSUMED, finishedDate = TestTime.today)
         fixture.items.setItems(listOf(milk))

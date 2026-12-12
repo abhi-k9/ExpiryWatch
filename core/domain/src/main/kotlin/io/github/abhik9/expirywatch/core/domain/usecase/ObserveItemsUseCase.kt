@@ -10,7 +10,6 @@ import io.github.abhik9.expirywatch.core.model.ItemSortOrder
 import io.github.abhik9.expirywatch.core.model.ProductGrouping
 import io.github.abhik9.expirywatch.core.model.daysUntilExpiry
 import io.github.abhik9.expirywatch.core.model.expiryStatus
-import java.text.Normalizer
 import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
@@ -133,16 +132,14 @@ internal fun buildItemsOverview(
     grouping: ProductGrouping = ProductGrouping.NAME,
     keepProductsTogether: Boolean = false,
 ): ItemsOverview {
-    val searchTerms = query.searchText.normalizedForSearch()
-        .split(' ')
-        .filter { it.isNotEmpty() }
+    val search = ItemSearch(query.searchText)
 
     val matchingExceptStatus = items
         .asSequence()
         .filter { query.categoryId == null || it.category?.id == query.categoryId }
         .filter { query.locationId == null || it.location?.id == query.locationId }
         .filter { query.groupId == null || it.customGroup?.id == query.groupId }
-        .filter { it.matchesAll(searchTerms) }
+        .filter(search::matches)
         .map { it.withExpiry(today, expiringSoonDays) }
         .toList()
 
@@ -247,28 +244,3 @@ private fun ItemSortOrder.comparator(): Comparator<ItemWithExpiry> {
             compareByDescending<ItemWithExpiry> { it.item.createdAt }.thenByDescending { it.item.id }
     }
 }
-
-private fun Item.matchesAll(searchTerms: List<String>): Boolean {
-    if (searchTerms.isEmpty()) return true
-    val text = searchableText()
-    return searchTerms.all { it in text }
-}
-
-private fun Item.searchableText(): String = listOfNotNull(
-    name,
-    brand,
-    barcode,
-    notes,
-    category?.name,
-    location?.name,
-    customGroup?.name,
-).joinToString(separator = " ").normalizedForSearch()
-
-private val combiningMarks = "\\p{Mn}+".toRegex()
-
-/** Lower-cases and strips accents, so "creme" finds "Crème fraîche". */
-internal fun String.normalizedForSearch(): String =
-    Normalizer.normalize(this, Normalizer.Form.NFD)
-        .replace(combiningMarks, "")
-        .lowercase(Locale.ROOT)
-        .trim()

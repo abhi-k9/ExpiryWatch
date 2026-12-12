@@ -21,6 +21,7 @@ import io.github.abhik9.expirywatch.core.domain.shopping.AddedToShoppingList
 import io.github.abhik9.expirywatch.core.domain.usecase.DeleteItemUseCase
 import io.github.abhik9.expirywatch.core.domain.usecase.FinishItemUseCase
 import io.github.abhik9.expirywatch.core.domain.usecase.ItemQuery
+import io.github.abhik9.expirywatch.core.domain.usecase.ItemSearch
 import io.github.abhik9.expirywatch.core.domain.usecase.ItemsOverview
 import io.github.abhik9.expirywatch.core.domain.usecase.MoveItemsToGroupUseCase
 import io.github.abhik9.expirywatch.core.domain.usecase.ObserveItemsUseCase
@@ -38,6 +39,7 @@ import io.github.abhik9.expirywatch.core.model.ItemSortOrder
 import io.github.abhik9.expirywatch.core.model.ItemStatus
 import io.github.abhik9.expirywatch.core.model.StorageLocation
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface ItemsUiState {
     data object Loading : ItemsUiState
@@ -117,8 +120,23 @@ class ItemsViewModel @AssistedInject constructor(
     var searchText by mutableStateOf("")
         private set
 
-    /** Collected only while History is open, so opening inventory does not load the archive. */
-    val history = itemRepository.observeHistory()
+    var historySearchText by mutableStateOf("")
+        private set
+
+    /** Opening stock never loads History. Typing filters the latest archive without a new Room query. */
+    val history = combine(itemRepository.observeHistory(), snapshotFlow { historySearchText }) { items, text ->
+        if (text.isBlank()) {
+            items
+        } else {
+            withContext(Dispatchers.Default) {
+                items.filter(ItemSearch(text)::matches)
+            }
+        }
+    }
+
+    fun onHistorySearchChange(text: String) {
+        historySearchText = text
+    }
 
     /** Keys of the product groups opened to show each of their items. */
     var expandedGroups by mutableStateOf(emptySet<String>())
