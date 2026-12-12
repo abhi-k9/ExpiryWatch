@@ -37,7 +37,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import io.github.abhik9.expirywatch.core.domain.shopping.isValidShoppingQuantity
+import io.github.abhik9.expirywatch.core.domain.usecase.ItemValidator
 import io.github.abhik9.expirywatch.core.model.Category
 import io.github.abhik9.expirywatch.core.model.QuantityUnit
 import io.github.abhik9.expirywatch.core.model.ShoppingItem
@@ -73,7 +73,7 @@ internal fun ShoppingItemSheet(
     var unit by rememberSaveable { mutableStateOf(item.unit) }
     var categoryId by rememberSaveable { mutableStateOf(item.category?.id) }
     var note by rememberSaveable { mutableStateOf(item.note.orEmpty()) }
-    val quantity = amount.parseQuantity()?.takeIf(::isValidShoppingQuantity)
+    val quantity = amount.parseQuantity()?.takeIf(ItemValidator::isValidQuantity)
     val canSave = name.isNotBlank() && quantity != null
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {

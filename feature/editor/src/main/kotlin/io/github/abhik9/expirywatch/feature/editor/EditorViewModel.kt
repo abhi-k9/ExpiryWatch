@@ -374,7 +374,9 @@ class EditorViewModel @AssistedInject constructor(
         if (form.expiryDate == null) add(EditorError.EXPIRY_REQUIRED)
         if (!form.quantityText.isValidQuantity()) add(EditorError.QUANTITY_INVALID)
         val window = form.useWithinDaysText.trim()
-        if (window.isNotEmpty() && (window.toIntOrNull() ?: 0) <= 0) add(EditorError.OPENED_WINDOW_INVALID)
+        if (window.isNotEmpty() && window.toIntOrNull() !in ItemValidator.OPENED_WINDOW_DAYS_RANGE) {
+            add(EditorError.OPENED_WINDOW_INVALID)
+        }
         val remindDays = form.remindDaysText.trim()
         if (remindDays.isNotEmpty() && remindDays.toIntOrNull() !in ItemValidator.REMIND_DAYS_BEFORE_RANGE) {
             add(EditorError.REMIND_DAYS_INVALID)
@@ -404,7 +406,7 @@ class EditorViewModel @AssistedInject constructor(
     }
 }
 
-private fun String.isValidQuantity(): Boolean = parseQuantity()?.let { it > 0.0 } == true
+private fun String.isValidQuantity(): Boolean = parseQuantity()?.let(ItemValidator::isValidQuantity) == true
 
 private fun Item.toForm() = EditorForm(
     name = name,

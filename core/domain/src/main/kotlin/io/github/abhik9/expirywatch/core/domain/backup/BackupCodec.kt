@@ -111,7 +111,7 @@ object BackupCodec {
                     // References to categories or locations missing from the file are dropped.
                     category = dto.categoryId?.let(categoriesById::get),
                     location = dto.locationId?.let(locationsById::get),
-                    quantity = dto.quantity.takeIf(::isValidQuantity) ?: 1.0,
+                    quantity = dto.quantity.takeIf(ItemValidator::isValidQuantity) ?: 1.0,
                     unit = enumValueOrDefault(dto.unit, QuantityUnit.PIECES),
                     expiryDate = LocalDate.parse(dto.expiryDate),
                     openedDate = dto.openedDate?.let(LocalDate::parse),
@@ -147,7 +147,7 @@ object BackupCodec {
                         imageUrl = dto.imageUrl,
                         categoryId = dto.categoryId?.takeIf(categoriesById::containsKey),
                         locationId = dto.locationId?.takeIf(locationsById::containsKey),
-                        quantity = dto.quantity?.takeIf(::isValidQuantity),
+                        quantity = dto.quantity?.takeIf(ItemValidator::isValidQuantity),
                         unit = dto.unit?.let { enumValueOrDefault(it, QuantityUnit.PIECES) },
                         useWithinDaysAfterOpening = dto.useWithinDaysAfterOpening
                             ?.takeIf { it in ItemValidator.OPENED_WINDOW_DAYS_RANGE },
@@ -186,7 +186,7 @@ object BackupCodec {
                     barcode = dto.barcode,
                     category = dto.categoryId?.let(categoriesById::get),
                     location = dto.locationId?.let(locationsById::get),
-                    quantity = dto.quantity.takeIf(::isValidQuantity) ?: 1.0,
+                    quantity = dto.quantity.takeIf(ItemValidator::isValidQuantity) ?: 1.0,
                     unit = enumValueOrDefault(dto.unit, QuantityUnit.PIECES),
                     note = dto.note,
                     checkedAt = dto.checkedAt?.let(::parseInstant),
@@ -213,9 +213,6 @@ object BackupCodec {
         if (ids.any { it <= 0 }) throw BackupFormatException("Backup contains $kind with invalid ids")
         if (ids.toSet().size != ids.size) throw BackupFormatException("Backup contains duplicate $kind")
     }
-
-    private fun isValidQuantity(quantity: Double): Boolean =
-        quantity.isFinite() && quantity > 0 && quantity <= ItemValidator.MAX_QUANTITY
 
     private fun parseInstant(value: String): Instant = try {
         Instant.parse(value)

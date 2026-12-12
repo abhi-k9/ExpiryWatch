@@ -37,9 +37,12 @@ object ItemValidator {
     val REMIND_DAYS_BEFORE_RANGE = 0..365
     const val MAX_PRICE = 1_000_000.0
 
+    /** One range for inventory, extra packages, shopping entries and imported quantities. */
+    fun isValidQuantity(quantity: Double): Boolean = quantity.isFinite() && quantity > 0 && quantity <= MAX_QUANTITY
+
     fun validate(item: Item): Set<ItemValidationError> = buildSet {
         if (item.name.isBlank()) add(ItemValidationError.NAME_REQUIRED)
-        if (!item.quantity.isFinite() || item.quantity <= 0.0 || item.quantity > MAX_QUANTITY) {
+        if (!isValidQuantity(item.quantity)) {
             add(ItemValidationError.QUANTITY_INVALID)
         }
         val window = item.useWithinDaysAfterOpening

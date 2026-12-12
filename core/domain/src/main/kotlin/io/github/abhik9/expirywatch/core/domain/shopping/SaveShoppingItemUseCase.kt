@@ -1,6 +1,7 @@
 package io.github.abhik9.expirywatch.core.domain.shopping
 
 import io.github.abhik9.expirywatch.core.domain.repository.ShoppingRepository
+import io.github.abhik9.expirywatch.core.domain.usecase.ItemValidator
 import io.github.abhik9.expirywatch.core.model.ShoppingItem
 import java.time.Clock
 import java.time.Instant
@@ -21,7 +22,7 @@ class SaveShoppingItemUseCase @Inject constructor(
             brand = changed.brand?.trim()?.ifEmpty { null },
             note = changed.note?.trim()?.ifEmpty { null },
         )
-        if (item.name.isEmpty() || !isValidShoppingQuantity(item.quantity)) return false
+        if (item.name.isEmpty() || !ItemValidator.isValidQuantity(item.quantity)) return false
         shoppingRepository.upsertItem(item)
         if (item.name != original.name || item.category != original.category) {
             shoppingRepository.rememberProduct(item.name, item.category, Instant.now(clock))

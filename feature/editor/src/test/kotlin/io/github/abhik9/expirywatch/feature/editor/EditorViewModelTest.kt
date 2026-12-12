@@ -40,6 +40,19 @@ class EditorViewModelTest {
     private fun viewModel(key: EditorNavKey = EditorNavKey()) = fixture.viewModel(key)
 
     @Test
+    fun anOversizedAdditionalQuantityMarksOnlyItsOwnRow() = runTest {
+        val editor = viewModel()
+        editor.updateForm { it.copy(name = "Tea", expiryDate = TestTime.today).withAdditionalDate(TestTime.today) }
+        val key = editor.form.additionalDates.single().key
+        editor.updateForm { it.updateAdditionalDate(key) { row -> row.copy(quantityText = "1000001") } }
+        editor.save()
+
+        assertEquals(setOf(key), editor.invalidAdditionalQuantities)
+        assertTrue(editor.errors.isEmpty())
+        assertTrue(items.currentItems.isEmpty())
+    }
+
+    @Test
     fun changingABarcodeWhileLookingItUpIgnoresTheOldProduct() = runTest {
         val pending = CompletableDeferred<ProductInfo?>()
         val slowCatalog = object : ProductCatalog {

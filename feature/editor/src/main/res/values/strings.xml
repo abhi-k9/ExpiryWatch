@@ -52,7 +52,7 @@
     <string name="feature_editor_group">Group</string>
     <string name="feature_editor_price">Price</string>
     <string name="feature_editor_price_hint">Optional, for insights</string>
-    <string name="feature_editor_error_price">Enter a price, like 2.49</string>
+    <string name="feature_editor_error_price">Enter a price from 0 to 1,000,000</string>
     <string name="feature_editor_remind_days">Remind days before</string>
     <string name="feature_editor_remind_days_hint">Empty: as in Settings</string>
     <string name="feature_editor_error_remind_days">Enter 0 to 365 days</string>
@@ -71,8 +71,8 @@
 
     <string name="feature_editor_error_name">Enter a name</string>
     <string name="feature_editor_error_expiry">Choose the expiry date</string>
-    <string name="feature_editor_error_quantity">Enter a number greater than 0</string>
-    <string name="feature_editor_error_use_within">Enter a number of days greater than 0</string>
+    <string name="feature_editor_error_quantity">Enter more than 0 and up to 1,000,000</string>
+    <string name="feature_editor_error_use_within">Enter 1 to 3,650 days</string>
 
     <string name="feature_editor_mark_consumed">Used up</string>
     <string name="feature_editor_mark_wasted">Thrown away</string>
