@@ -1,5 +1,6 @@
 package io.github.abhik9.expirywatch.core.domain.usecase
 
+import app.cash.turbine.test
 import io.github.abhik9.expirywatch.core.model.CustomGroup
 import io.github.abhik9.expirywatch.core.model.ExpiryStatus
 import io.github.abhik9.expirywatch.core.model.Item
@@ -7,9 +8,15 @@ import io.github.abhik9.expirywatch.core.model.ItemSortOrder
 import io.github.abhik9.expirywatch.core.model.ProductGrouping
 import io.github.abhik9.expirywatch.core.testing.TestData
 import io.github.abhik9.expirywatch.core.testing.TestTime
+import io.github.abhik9.expirywatch.core.testing.repository.FakeItemRepository
+import io.github.abhik9.expirywatch.core.testing.repository.FakeUserSettingsRepository
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 class ItemsOverviewTest {
     private val today = TestTime.today
@@ -28,6 +35,23 @@ class ItemsOverviewTest {
         grouping: ProductGrouping = ProductGrouping.NAME,
         keepProductsTogether: Boolean = false,
     ) = buildItemsOverview(items, query, sortOrder, today, expiringSoonDays = 3, grouping, keepProductsTogether)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun unrelatedPreferencesDoNotRebuildTheInventory() = runTest {
+        val settings = FakeUserSettingsRepository()
+        val observe = ObserveItemsUseCase(FakeItemRepository(all), settings, ObserveTodayUseCase(TestTime.clock))
+        observe(flowOf(ItemQuery())).test {
+            assertEquals(4, awaitItem().items.size)
+            settings.setRemindersEnabled(!settings.current.remindersEnabled)
+            runCurrent()
+            expectNoEvents()
+            settings.setSortOrder(ItemSortOrder.NAME)
+            assertEquals(ItemSortOrder.NAME, awaitItem().sortOrder)
+            settings.setExpiringSoonDays(12)
+            assertEquals(3, awaitItem().statusCounts[ExpiryStatus.EXPIRING_SOON])
+        }
+    }
 
     @Test
     fun computesStatusAndDaysForEachItem() {

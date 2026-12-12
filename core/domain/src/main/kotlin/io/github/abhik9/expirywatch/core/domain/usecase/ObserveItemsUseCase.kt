@@ -9,7 +9,6 @@ import io.github.abhik9.expirywatch.core.model.Item
 import io.github.abhik9.expirywatch.core.model.ItemSortOrder
 import io.github.abhik9.expirywatch.core.model.ProductGrouping
 import io.github.abhik9.expirywatch.core.model.daysUntilExpiry
-import io.github.abhik9.expirywatch.core.model.effectiveExpiryDate
 import io.github.abhik9.expirywatch.core.model.expiryStatus
 import java.text.Normalizer
 import java.time.LocalDate
@@ -17,6 +16,7 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Filters applied to the item list. `null` means "any". */
 data class ItemQuery(
@@ -39,8 +39,10 @@ data class ItemWithExpiry(
     val daysUntilExpiry: Long,
 )
 
-internal fun Item.withExpiry(today: LocalDate, expiringSoonDays: Int) =
-    ItemWithExpiry(this, expiryStatus(today, expiringSoonDays), daysUntilExpiry(today))
+internal fun Item.withExpiry(today: LocalDate, expiringSoonDays: Int): ItemWithExpiry {
+    val days = daysUntilExpiry(today)
+    return ItemWithExpiry(this, expiryStatus(days, expiringSoonDays), days)
+}
 
 /**
  * Active items of the same product, such as three cartons of milk that expire on different days.
@@ -60,7 +62,8 @@ data class ItemGroup(
     val next: ItemWithExpiry = if (customGroup == null) entries.first() else entries.minWith(expiryOrder)
 }
 
-private val expiryOrder = compareBy<ItemWithExpiry> { it.item.effectiveExpiryDate }.thenBy { it.item.id }
+// All entries in an overview share the same date, so comparing countdowns preserves expiry order.
+private val expiryOrder = compareBy<ItemWithExpiry> { it.daysUntilExpiry }.thenBy { it.item.id }
 
 /**
  * A part of the list: the items in one [status], or all of them when [status] is `null`. When
@@ -101,7 +104,11 @@ class ObserveItemsUseCase @Inject constructor(
 ) {
     operator fun invoke(query: Flow<ItemQuery>): Flow<ItemsOverview> = combine(
         itemRepository.observeActiveItems(),
-        settingsRepository.settings,
+        // A reminder or backup preference change does not affect any of the list's inputs.
+        settingsRepository.settings.distinctUntilChanged { old, new ->
+            old.sortOrder == new.sortOrder && old.expiringSoonDays == new.expiringSoonDays &&
+                old.productGrouping == new.productGrouping && old.keepProductsTogether == new.keepProductsTogether
+        },
         observeToday(),
         query,
     ) { items, settings, today, currentQuery ->
@@ -157,22 +164,7 @@ internal fun buildItemsOverview(
             .groupBy { it.next.status }
             .map { (status, groups) -> ItemSection(status, groups) }
 
-        else -> {
-            val position = visible.withIndex().associate { (index, entry) -> entry.item.id to index }
-            val (inCustomGroups, others) = visible.partition { it.item.customGroup != null }
-            val productGroups = others.groupBy { it.status }.flatMap { (status, inStatus) ->
-                inStatus.grouped(grouping, sectionKey = status.name).map { status to it }
-            }
-            // The user's groups stay whole, in the status of their item that expires first.
-            val customGroups = inCustomGroups.grouped(grouping, sectionKey = "groups")
-                .map { it.next.status to it }
-            (productGroups + customGroups)
-                .sortedBy { (status, group) ->
-                    group.entries.filter { it.status == status }.minOf { position.getValue(it.item.id) }
-                }
-                .groupBy({ it.first }, { it.second })
-                .map { (status, groups) -> ItemSection(status, groups) }
-        }
+        else -> visible.sectionsByExpiry(grouping)
     }
 
     return ItemsOverview(
@@ -183,6 +175,29 @@ internal fun buildItemsOverview(
         sortOrder = sortOrder,
         today = today,
     )
+}
+
+/** Product groups stay in their own section. A custom group can span several statuses. */
+private fun List<ItemWithExpiry>.sectionsByExpiry(grouping: ProductGrouping): List<ItemSection> {
+    val (custom, other) = partition { it.item.customGroup != null }
+    val sections = other.groupBy { it.status }.map { (status, entries) ->
+        ItemSection(status, entries.grouped(grouping, sectionKey = status.name))
+    }
+    // Without custom groups, groupBy already preserves the first appearance of every section and row.
+    if (custom.isEmpty()) return sections
+
+    // A custom group belongs to the status of its earliest expiry. For descending sorts the
+    // first visible entry may be in a different status. Compute each row's position just once.
+    val position = withIndex().associate { (index, entry) -> entry.item.id to index }
+    val groups = sections.flatMap { it.groups } + custom.grouped(grouping, sectionKey = "groups")
+    return groups.map { group ->
+        val first = group.entries.minOf { entry ->
+            if (entry.status == group.next.status) position.getValue(entry.item.id) else Int.MAX_VALUE
+        }
+        first to group
+    }.sortedBy { it.first }
+        .groupBy({ it.second.next.status }, { it.second })
+        .map { (status, rows) -> ItemSection(status, rows) }
 }
 
 private val ItemSortOrder.sectionsByStatus: Boolean
@@ -220,13 +235,13 @@ private fun ItemSortOrder.comparator(): Comparator<ItemWithExpiry> {
     val byName = compareBy<ItemWithExpiry> { it.item.name.lowercase(Locale.ROOT) }
     return when (this) {
         ItemSortOrder.EXPIRY_SOONEST ->
-            compareBy<ItemWithExpiry> { it.item.effectiveExpiryDate }.then(byName)
+            compareBy<ItemWithExpiry> { it.daysUntilExpiry }.then(byName)
 
         ItemSortOrder.EXPIRY_LATEST ->
-            compareByDescending<ItemWithExpiry> { it.item.effectiveExpiryDate }.then(byName)
+            compareByDescending<ItemWithExpiry> { it.daysUntilExpiry }.then(byName)
 
         ItemSortOrder.NAME ->
-            byName.thenBy { it.item.effectiveExpiryDate }
+            byName.thenBy { it.daysUntilExpiry }
 
         ItemSortOrder.RECENTLY_ADDED ->
             compareByDescending<ItemWithExpiry> { it.item.createdAt }.thenByDescending { it.item.id }
