@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotSelected
@@ -24,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class EditorScreenTest {
@@ -31,6 +33,16 @@ class EditorScreenTest {
     val composeRule = createComposeRule()
 
     private val fixture = EditorFixture()
+
+    @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun savingFromTheBottomRevealsTheMissingName() {
+        val editor = fixture.viewModel()
+        composeRule.setContent { EditorRoute(openScanner = false, onDone = {}, viewModel = editor) }
+        composeRule.onNodeWithText("Notes (optional)").performScrollTo()
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.onNodeWithText("Enter a name").assertIsDisplayed()
+    }
 
     @Test
     fun aSaveConfirmationDoesNotDelayClosingTheNextDraft() {

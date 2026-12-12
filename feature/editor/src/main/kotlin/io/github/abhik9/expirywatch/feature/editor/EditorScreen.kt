@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -200,6 +202,31 @@ internal fun EditorScreen(
         }
     }
 
+    // Both Save actions validate synchronously. Reveal the first error in visual order once per
+    // attempt. Revalidating as the user types must never scroll them away from the current field.
+    var saveAttempt by remember { mutableIntStateOf(0) }
+    fun submit(save: () -> Unit) {
+        saveAttempt++
+        save()
+    }
+
+    val targets = remember { EditorError.entries.associateWith { BringIntoViewRequester() } }
+    val extraQuantity = remember { BringIntoViewRequester() }
+    LaunchedEffect(saveAttempt) {
+        if (saveAttempt == 0) return@LaunchedEffect
+        val target = when {
+            EditorError.NAME_REQUIRED in errors -> targets[EditorError.NAME_REQUIRED]
+            EditorError.EXPIRY_REQUIRED in errors -> targets[EditorError.EXPIRY_REQUIRED]
+            EditorError.OPENED_WINDOW_INVALID in errors -> targets[EditorError.OPENED_WINDOW_INVALID]
+            invalidAdditionalQuantities.isNotEmpty() -> extraQuantity
+            EditorError.QUANTITY_INVALID in errors -> targets[EditorError.QUANTITY_INVALID]
+            EditorError.PRICE_INVALID in errors -> targets[EditorError.PRICE_INVALID]
+            EditorError.REMIND_DAYS_INVALID in errors -> targets[EditorError.REMIND_DAYS_INVALID]
+            else -> null
+        }
+        target?.bringIntoView()
+    }
+
     val requestClose: () -> Unit = { if (hasUnsavedChanges) showDiscardDialog = true else onClose() }
     BackHandler(enabled = hasUnsavedChanges) { showDiscardDialog = true }
 
@@ -218,11 +245,11 @@ internal fun EditorScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (isNewItem) {
-                            OutlinedButton(onClick = onSaveAndAddAnother, enabled = !isSaving) {
+                            OutlinedButton(onClick = { submit(onSaveAndAddAnother) }, enabled = !isSaving) {
                                 Text(stringResource(R.string.feature_editor_save_add_another))
                             }
                         }
-                        Button(onClick = onSave, enabled = !isSaving) {
+                        Button(onClick = { submit(onSave) }, enabled = !isSaving) {
                             Text(stringResource(R.string.feature_editor_save))
                         }
                     }
@@ -282,6 +309,7 @@ internal fun EditorScreen(
                 onValueChange = { name -> onFormChange { it.copy(name = name) } },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bringIntoViewRequester(targets.getValue(EditorError.NAME_REQUIRED))
                     .restoreFocus(nameFocus),
                 label = { Text(stringResource(R.string.feature_editor_name)) },
                 isError = EditorError.NAME_REQUIRED in errors,
@@ -313,16 +341,24 @@ internal fun EditorScreen(
                 label = stringResource(R.string.feature_editor_expiry_date),
                 date = form.expiryDate,
                 onDateChange = { date -> onFormChange { it.copy(expiryDate = date) } },
+                modifier = Modifier.bringIntoViewRequester(targets.getValue(EditorError.EXPIRY_REQUIRED)),
                 isError = EditorError.EXPIRY_REQUIRED in errors,
                 errorText = stringResource(R.string.feature_editor_error_expiry),
             )
             ExpiryQuickPicks(today = today, onPick = { date -> onFormChange { it.copy(expiryDate = date) } })
 
-            OpenedSection(form = form, errors = errors, today = today, onFormChange = onFormChange)
+            OpenedSection(
+                form = form,
+                errors = errors,
+                today = today,
+                onFormChange = onFormChange,
+                windowRequester = targets.getValue(EditorError.OPENED_WINDOW_INVALID),
+            )
 
             AdditionalDates(
                 dates = form.additionalDates,
                 invalidQuantities = invalidAdditionalQuantities,
+                firstInvalidRequester = extraQuantity,
                 suggestedDate = form.latestExpiryDate,
                 onAdd = { date -> onFormChange { it.withAdditionalDate(date) } },
                 onChange = { key, transform -> onFormChange { it.updateAdditionalDate(key, transform) } },
@@ -390,7 +426,9 @@ internal fun EditorScreen(
                 OutlinedTextField(
                     value = form.quantityText,
                     onValueChange = { text -> onFormChange { it.copy(quantityText = text) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .bringIntoViewRequester(targets.getValue(EditorError.QUANTITY_INVALID)),
                     label = { Text(stringResource(R.string.feature_editor_quantity)) },
                     isError = EditorError.QUANTITY_INVALID in errors,
                     supportingText = if (EditorError.QUANTITY_INVALID in errors) {
@@ -418,7 +456,9 @@ internal fun EditorScreen(
                 OutlinedTextField(
                     value = form.priceText,
                     onValueChange = { text -> onFormChange { it.copy(priceText = text) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .bringIntoViewRequester(targets.getValue(EditorError.PRICE_INVALID)),
                     label = { Text(stringResource(R.string.feature_editor_price)) },
                     isError = EditorError.PRICE_INVALID in errors,
                     supportingText = {
@@ -438,7 +478,9 @@ internal fun EditorScreen(
                 OutlinedTextField(
                     value = form.remindDaysText,
                     onValueChange = { text -> onFormChange { it.copy(remindDaysText = text.filter(Char::isDigit)) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .bringIntoViewRequester(targets.getValue(EditorError.REMIND_DAYS_INVALID)),
                     label = { Text(stringResource(R.string.feature_editor_remind_days)) },
                     isError = EditorError.REMIND_DAYS_INVALID in errors,
                     supportingText = {
@@ -549,6 +591,7 @@ private fun OpenedSection(
     errors: Set<EditorError>,
     today: LocalDate,
     onFormChange: ((EditorForm) -> EditorForm) -> Unit,
+    windowRequester: BringIntoViewRequester,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -580,7 +623,7 @@ private fun OpenedSection(
     OutlinedTextField(
         value = form.useWithinDaysText,
         onValueChange = { text -> onFormChange { it.copy(useWithinDaysText = text.filter(Char::isDigit)) } },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(windowRequester),
         label = { Text(stringResource(R.string.feature_editor_use_within_days)) },
         isError = EditorError.OPENED_WINDOW_INVALID in errors,
         supportingText = {

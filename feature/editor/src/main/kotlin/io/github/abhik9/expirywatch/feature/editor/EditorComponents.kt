@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -124,11 +126,13 @@ private fun LookupStatus(lookup: LookupState) {
 internal fun AdditionalDates(
     dates: List<AdditionalDateForm>,
     invalidQuantities: Set<Int>,
+    firstInvalidRequester: BringIntoViewRequester,
     suggestedDate: LocalDate?,
     onAdd: (LocalDate) -> Unit,
     onChange: (key: Int, transform: (AdditionalDateForm) -> AdditionalDateForm) -> Unit,
     onRemove: (key: Int) -> Unit,
 ) {
+    val firstInvalid = dates.firstOrNull { it.key in invalidQuantities }?.key
     dates.forEach { row ->
         key(row.key) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -142,7 +146,11 @@ internal fun AdditionalDates(
                 OutlinedTextField(
                     value = row.quantityText,
                     onValueChange = { text -> onChange(row.key) { it.copy(quantityText = text) } },
-                    modifier = Modifier.weight(2f),
+                    modifier = if (row.key == firstInvalid) {
+                        Modifier.weight(2f).bringIntoViewRequester(firstInvalidRequester)
+                    } else {
+                        Modifier.weight(2f)
+                    },
                     label = { Text(stringResource(R.string.feature_editor_quantity)) },
                     isError = isInvalid,
                     supportingText = if (isInvalid) {
