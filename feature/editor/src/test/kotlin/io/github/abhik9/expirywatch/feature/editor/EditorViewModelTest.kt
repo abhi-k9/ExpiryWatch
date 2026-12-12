@@ -1,6 +1,7 @@
 package io.github.abhik9.expirywatch.feature.editor
 
 import app.cash.turbine.test
+import io.github.abhik9.expirywatch.core.domain.repository.ProductCatalog
 import io.github.abhik9.expirywatch.core.model.ItemStatus
 import io.github.abhik9.expirywatch.core.model.ProductInfo
 import io.github.abhik9.expirywatch.core.model.ProductSource
@@ -17,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -36,6 +38,22 @@ class EditorViewModelTest {
     private val groups = fixture.groups
 
     private fun viewModel(key: EditorNavKey = EditorNavKey()) = fixture.viewModel(key)
+
+    @Test
+    fun changingABarcodeWhileLookingItUpIgnoresTheOldProduct() = runTest {
+        val pending = CompletableDeferred<ProductInfo?>()
+        val slowCatalog = object : ProductCatalog {
+            override suspend fun find(barcode: String): ProductInfo? = pending.await()
+        }
+        val editor = fixture.viewModel(lookupCatalog = slowCatalog)
+        editor.onBarcodeScanned("12345678")
+        assertEquals(LookupState.Loading, editor.lookup)
+        editor.updateForm { it.copy(barcode = "87654321") }
+        pending.complete(ProductInfo(barcode = "12345678", name = "Milk", source = ProductSource.OPEN_FOOD_FACTS))
+
+        assertEquals("", editor.form.name)
+        assertEquals(LookupState.Idle, editor.lookup)
+    }
 
     @Test
     fun savingNotesPreservesTheRecordedQuantityAndPrice() = runTest {

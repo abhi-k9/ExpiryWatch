@@ -41,6 +41,7 @@ import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -203,12 +204,18 @@ class EditorViewModel @AssistedInject constructor(
     }
 
     fun updateForm(transform: (EditorForm) -> EditorForm) {
-        form = transform(form)
+        val changed = transform(form)
+        if (changed.barcode.trim() != form.barcode.trim()) {
+            // Typing a different code also invalidates the previous lookup's status message.
+            lookupJob?.cancel()
+            lookup = LookupState.Idle
+        }
+        form = changed
         if (errors.isNotEmpty() || invalidAdditionalQuantities.isNotEmpty()) revalidate()
     }
 
     fun onBarcodeScanned(barcode: String) {
-        form = form.copy(barcode = barcode)
+        updateForm { it.copy(barcode = barcode) }
         lookUpBarcode()
     }
 
@@ -219,9 +226,12 @@ class EditorViewModel @AssistedInject constructor(
         lookupJob?.cancel()
         lookup = LookupState.Loading
         lookupJob = viewModelScope.launch {
-            lookup = when (val result = lookupProduct(barcode)) {
+            val result = lookupProduct(barcode)
+            // Some catalogs can finish a blocking request even after the job was cancelled.
+            ensureActive()
+            lookup = when (result) {
                 is ProductLookupResult.Found -> {
-                    form = form.withProduct(result.product)
+                    updateForm { it.withProduct(result.product) }
                     LookupState.Found(result.product.source)
                 }
 

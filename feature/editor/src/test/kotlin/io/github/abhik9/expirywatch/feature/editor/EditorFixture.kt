@@ -1,6 +1,7 @@
 package io.github.abhik9.expirywatch.feature.editor
 
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
+import io.github.abhik9.expirywatch.core.domain.repository.ProductCatalog
 import io.github.abhik9.expirywatch.core.domain.shopping.AddItemsToShoppingListUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.AddToShoppingListUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.GetShoppingListUseCase
@@ -36,7 +37,10 @@ internal class EditorFixture {
 
     val recentlyDeleted = RecentlyDeletedItems()
 
-    fun viewModel(key: EditorNavKey = EditorNavKey()) = EditorViewModel(
+    fun viewModel(
+        key: EditorNavKey = EditorNavKey(),
+        lookupCatalog: ProductCatalog = catalog,
+    ) = EditorViewModel(
         key = key,
         categoryRepository = categories,
         locationRepository = locations,
@@ -46,7 +50,7 @@ internal class EditorFixture {
         saveItem = SaveItemUseCase(items, history, TestTime.clock),
         finishItem = FinishItemUseCase(items, TestTime.clock),
         deleteItem = DeleteItemUseCase(items, recentlyDeleted),
-        lookupProduct = LookupProductUseCase(history, catalog, settings, EventLog.NONE),
+        lookupProduct = LookupProductUseCase(history, lookupCatalog, settings, EventLog.NONE),
         addItemsToShoppingList = AddItemsToShoppingListUseCase(
             GetShoppingListUseCase(shopping, settings, "Shopping list", TestTime.clock),
             AddToShoppingListUseCase(
