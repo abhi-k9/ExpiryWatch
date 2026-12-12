@@ -38,6 +38,18 @@ class EditorViewModelTest {
     private fun viewModel(key: EditorNavKey = EditorNavKey()) = fixture.viewModel(key)
 
     @Test
+    fun savingNotesPreservesTheRecordedQuantityAndPrice() = runTest {
+        items.setItems(listOf(TestData.item(id = 5).copy(quantity = 0.125, price = 1.345)))
+        val editor = viewModel(EditorNavKey(itemId = 5))
+        editor.updateForm { it.copy(notes = "Open first") }
+        editor.save()
+
+        val item = items.currentItems.single()
+        assertEquals("Open first", item.notes)
+        assertEquals(0.125 to 1.345, item.quantity to item.price)
+    }
+
+    @Test
     fun anOlderDraftCannotReopenAnItemFinishedFromAReminder() = runTest {
         items.setItems(listOf(TestData.item(id = 5)))
         val editor = viewModel(EditorNavKey(itemId = 5))
@@ -338,7 +350,7 @@ class EditorViewModelTest {
     fun formattedQuantitiesCanBeParsedBackInEveryLocale() {
         val locales = listOf("en-US", "de-DE", "fr-CH", "ar-EG-u-nu-arab", "fa-IR", "hi-IN-u-nu-deva")
         locales.map(Locale::forLanguageTag).forEach { locale ->
-            listOf(1.0, 1.5, 0.25, 1234.5).forEach { quantity ->
+            listOf(1.0, 1.5, 0.25, 1234.5, 0.001, 0.125, 999999.999).forEach { quantity ->
                 assertEquals(quantity, quantity.toQuantityText(locale).parseQuantity(), "$quantity in $locale")
             }
         }

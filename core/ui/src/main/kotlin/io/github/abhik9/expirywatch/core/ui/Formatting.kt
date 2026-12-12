@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.abhik9.expirywatch.core.model.QuantityUnit
+import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -63,13 +64,13 @@ fun formatNumber(value: Double, locale: Locale): String = NumberFormat.getNumber
 fun String.parseQuantity(): Double? = trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
 
 /**
- * Formats a quantity for editing in the user's locale, falling back to "1.5" style for locales whose
- * digits or decimal separator [parseQuantity] can't read back.
+ * An edit field must round-trip unchanged even when only the notes are saved. Keep all significant
+ * digits and use a decimal comma where customary. ASCII digits work with [parseQuantity] everywhere.
  */
 fun Double.toQuantityText(locale: Locale = Locale.getDefault()): String {
-    val symbols = DecimalFormatSymbols.getInstance(locale)
-    val isParseable = symbols.zeroDigit == '0' && symbols.decimalSeparator in ".,"
-    return formatNumber(this, if (isParseable) locale else Locale.ROOT)
+    if (!isFinite()) return toString()
+    val number = BigDecimal.valueOf(this).stripTrailingZeros().toPlainString()
+    return if (DecimalFormatSymbols.getInstance(locale).decimalSeparator == ',') number.replace('.', ',') else number
 }
 
 /** A date in the user's locale, e.g. "12 Mar 2026". */
