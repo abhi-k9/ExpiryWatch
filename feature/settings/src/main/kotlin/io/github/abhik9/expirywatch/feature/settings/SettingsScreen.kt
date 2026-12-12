@@ -172,15 +172,19 @@ internal fun SettingsRoute(
 }
 
 private fun Resources.backupMessage(operation: BackupOperation, result: BackupResult): String = when (result) {
-    is BackupResult.Success -> getQuantityString(
-        when (operation) {
-            BackupOperation.EXPORT -> R.plurals.feature_settings_export_done
-            BackupOperation.IMPORT -> R.plurals.feature_settings_import_done
-            BackupOperation.AUTO_BACKUP -> R.plurals.feature_settings_auto_backup_first_done
-        },
-        result.stats.itemCount,
-        result.stats.itemCount,
-    )
+    is BackupResult.Success -> if (result.aisleOrderWriteFailed) {
+        getString(R.string.feature_settings_import_aisle_warning)
+    } else {
+        getQuantityString(
+            when (operation) {
+                BackupOperation.EXPORT -> R.plurals.feature_settings_export_done
+                BackupOperation.IMPORT -> R.plurals.feature_settings_import_done
+                BackupOperation.AUTO_BACKUP -> R.plurals.feature_settings_auto_backup_first_done
+            },
+            result.stats.itemCount,
+            result.stats.itemCount,
+        )
+    }
 
     BackupResult.IoError -> getString(R.string.feature_settings_backup_io_error)
 

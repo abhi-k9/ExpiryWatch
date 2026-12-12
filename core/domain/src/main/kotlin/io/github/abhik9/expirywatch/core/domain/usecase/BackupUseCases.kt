@@ -26,7 +26,8 @@ data class BackupStats(
 )
 
 sealed interface BackupResult {
-    data class Success(val stats: BackupStats) : BackupResult
+    /** Room can commit the restore before DataStore fails to save the preferred aisle order. */
+    data class Success(val stats: BackupStats, val aisleOrderWriteFailed: Boolean = false) : BackupResult
 
     /** The document couldn't be read or written. */
     data object IoError : BackupResult
@@ -81,10 +82,16 @@ class ImportBackupUseCase @Inject constructor(
         }
         try {
             backupRepository.restore(snapshot)
-            snapshot.shopping?.let { settingsRepository.setShoppingAisleOrder(it.aisleOrder) }
         } catch (e: IOException) {
             log.record { "backup: restore failed: $e" }
             return BackupResult.IoError
+        }
+        // Room has committed. A retry would replace the restored data a second time.
+        try {
+            snapshot.shopping?.let { settingsRepository.setShoppingAisleOrder(it.aisleOrder) }
+        } catch (e: IOException) {
+            log.record { "backup: imported data but could not save aisle order: $e" }
+            return BackupResult.Success(snapshot.stats(), aisleOrderWriteFailed = true)
         }
         return BackupResult.Success(snapshot.stats()).also { log.record { "backup: imported ${it.stats}" } }
     }

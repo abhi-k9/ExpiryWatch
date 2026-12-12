@@ -3,6 +3,7 @@ package io.github.abhik9.expirywatch.core.domain.usecase
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
 import io.github.abhik9.expirywatch.core.domain.backup.BackupSnapshot
 import io.github.abhik9.expirywatch.core.domain.backup.ShoppingBackup
+import io.github.abhik9.expirywatch.core.domain.repository.UserSettingsRepository
 import io.github.abhik9.expirywatch.core.model.ShoppingList
 import io.github.abhik9.expirywatch.core.model.UserSettings
 import io.github.abhik9.expirywatch.core.testing.TestData
@@ -85,6 +86,50 @@ class BackupUseCasesTest {
 
         assertIs<BackupResult.InvalidFile>(result)
         assertNull(target.restoredSnapshot)
+    }
+
+    @Test
+    fun aHeaderAloneCannotReplaceStoredData() = runTest {
+        val target = FakeBackupRepository(snapshot)
+        val importBackup = ImportBackupUseCase(target, documents, settings, EventLog.NONE)
+        for (version in 1..2) {
+            documents.documents["header"] = """{"format":"expirywatch-backup","version":$version}"""
+            assertIs<BackupResult.InvalidFile>(importBackup("header"))
+            assertNull(target.restoredSnapshot)
+        }
+    }
+
+    @Test
+    fun nullInventoryIsNotAnEmptyArrayEvenIfTheFileHasShoppingLists() = runTest {
+        val target = FakeBackupRepository(snapshot)
+        documents.documents["bad"] = """{"format":"expirywatch-backup","version":2,"items":null,"shopping":{}}"""
+        val result = ImportBackupUseCase(target, documents, settings, EventLog.NONE)("bad")
+        assertIs<BackupResult.InvalidFile>(result)
+        assertNull(target.restoredSnapshot)
+    }
+
+    @Test
+    fun anExportOfEmptyInventoryCanStillBeRestored() = runTest {
+        val empty = FakeBackupRepository()
+        val target = FakeBackupRepository(snapshot)
+        ExportBackupUseCase(empty, documents, settings, TestTime.clock, EventLog.NONE)("empty")
+        val result = ImportBackupUseCase(target, documents, settings, EventLog.NONE)("empty")
+        assertIs<BackupResult.Success>(result)
+        assertEquals(0, target.restoredSnapshot?.items?.size)
+    }
+
+    @Test
+    fun aPreferenceWriteFailureAfterRestoreDoesNotReportAFileError() = runTest {
+        val source = FakeBackupRepository(snapshot)
+        ExportBackupUseCase(source, documents, settings, TestTime.clock, EventLog.NONE)("backup")
+        val target = FakeBackupRepository()
+        val fullDisk = object : UserSettingsRepository by settings {
+            override suspend fun setShoppingAisleOrder(categoryIds: List<Long>) = throw IOException("Disk full")
+        }
+
+        val result = ImportBackupUseCase(target, documents, fullDisk, EventLog.NONE)("backup")
+        assertEquals(snapshot.items, target.restoredSnapshot?.items)
+        assertEquals(true, assertIs<BackupResult.Success>(result).aisleOrderWriteFailed)
     }
 
     @Test

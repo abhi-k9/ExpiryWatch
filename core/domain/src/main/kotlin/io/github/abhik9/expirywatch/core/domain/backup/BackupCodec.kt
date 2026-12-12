@@ -21,6 +21,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /**
  * Converts a [BackupSnapshot] to and from a versioned JSON document.
@@ -71,12 +72,23 @@ object BackupCodec {
             throw BackupFormatException("Backup version ${file.version} is newer than this app supports")
         }
 
+        // Defaults let us read sparse legacy files, but a header alone must never clear inventory.
+        // Only an otherwise empty file needs a second look to distinguish an explicit empty array
+        // from an absent one. Keeping the DTO non-nullable also rejects a malformed "items": null.
+        if (file.hasNoData() && "items" !in json.parseToJsonElement(text).jsonObject) {
+            throw BackupFormatException("Backup has no data sections")
+        }
+
         return try {
             file.toSnapshot()
         } catch (e: DateTimeParseException) {
             throw BackupFormatException("Backup contains an invalid date", e)
         }
     }
+
+    private fun BackupFileDto.hasNoData(): Boolean =
+        items.isEmpty() && categories.isEmpty() && locations.isEmpty() && products.isEmpty() &&
+            groups.isEmpty() && shopping == null
 
     private fun BackupFileDto.toSnapshot(): BackupSnapshot {
         // Rows keep their ids, so items can refer to categories and locations by id.
