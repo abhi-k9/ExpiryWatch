@@ -45,6 +45,23 @@ class EditorScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun saveAndAddAnotherRevealsTheInvalidExtraPackageAndKeepsTheDraft() {
+        val editor = fixture.viewModel()
+        editor.updateForm {
+            it.copy(name = "Milk", expiryDate = TestTime.today).withAdditionalDate(TestTime.today.plusDays(2))
+        }
+        val key = editor.form.additionalDates.single().key
+        editor.updateForm { it.updateAdditionalDate(key) { row -> row.copy(quantityText = "0") } }
+        composeRule.setContent { EditorRoute(openScanner = false, onDone = {}, viewModel = editor) }
+        composeRule.onNodeWithText("Notes (optional)").performScrollTo()
+        composeRule.onNodeWithText("Save & add another").performClick()
+        composeRule.onNodeWithText("Enter more than 0 and up to 1,000,000").assertIsDisplayed()
+        assertEquals("Milk", editor.form.name)
+        assertTrue(fixture.items.currentItems.isEmpty())
+    }
+
+    @Test
     fun aSaveConfirmationDoesNotDelayClosingTheNextDraft() {
         val editor = fixture.viewModel()
         editor.updateForm { it.copy(name = "Milk", expiryDate = TestTime.today) }

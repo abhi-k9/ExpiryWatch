@@ -118,7 +118,9 @@ class ItemsScreenTest {
         assertEquals("Crème", fixture.shopping.currentItems.single().brand)
         assertEquals(2, fixture.items.currentItems.size)
         composeRule.onNodeWithContentDescription("Clear search").performClick()
-        composeRule.onNodeWithText("Milk · Meadow").assertExists()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Milk · Meadow").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithContentDescription("Close search").performClick()
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.onNodeWithText("History").assertExists()
