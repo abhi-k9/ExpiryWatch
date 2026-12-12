@@ -3,6 +3,21 @@
 What changed in each release of ExpiryWatch, newest first. The APKs are on the
 [releases page](https://github.com/abhi-k9/ExpiryWatch/releases).
 
+## 1.11.0 (2026-12-12)
+
+- Search **My items → History** by product name, brand, barcode, notes, category, location or
+  group. History shows the brand and storage location to help you pick the right item to restock.
+- Both Save buttons scroll to the first field that needs attention, including quantities for
+  extra expiry dates. A previous save confirmation no longer delays closing the next item.
+- Saving an old draft after an item changes or is removed leaves the stored data intact. The
+  editor keeps your unsaved text available to copy.
+- Editing an item preserves the full precision of its quantity and price. Changing a barcode
+  cancels the previous lookup so an outdated result cannot fill the form.
+- Daily reminders use the first occurrence of a repeated hour when clocks go back.
+- Import rejects a backup containing only a format and version. If the data is restored but
+  the shopping aisle order cannot be saved, the app explains which setting to update.
+- Inventory sorting does less work, and unrelated settings changes no longer rebuild the list.
+
 ## 1.10.1 (2026-12-10)
 
 - Putting away a cart saves each eligible purchase once, even if two screens submit it. Purchases
