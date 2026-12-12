@@ -33,6 +33,19 @@ class EditorScreenTest {
     private val fixture = EditorFixture()
 
     @Test
+    fun aSaveConfirmationDoesNotDelayClosingTheNextDraft() {
+        val editor = fixture.viewModel()
+        editor.updateForm { it.copy(name = "Milk", expiryDate = TestTime.today) }
+        var closed = false
+        composeRule.setContent { EditorRoute(openScanner = false, onDone = { closed = true }, viewModel = editor) }
+        composeRule.onNodeWithText("Save & add another").performClick()
+        composeRule.onNodeWithText("Saved Milk. Ready for another item.").assertExists()
+        composeRule.runOnIdle { editor.updateForm { it.copy(name = "Tea", expiryDate = TestTime.today) } }
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.runOnIdle { assertTrue(closed) }
+    }
+
+    @Test
     fun savesAndStartsAnotherItemWithoutClosing() {
         val viewModel = fixture.viewModel()
         viewModel.updateForm {

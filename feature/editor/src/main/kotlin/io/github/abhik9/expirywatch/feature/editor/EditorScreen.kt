@@ -78,6 +78,7 @@ import io.github.abhik9.expirywatch.core.ui.label
 import io.github.abhik9.expirywatch.core.ui.rememberFocusRestorer
 import io.github.abhik9.expirywatch.core.ui.restoreFocus
 import java.time.LocalDate
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 internal fun EditorRoute(
@@ -92,7 +93,9 @@ internal fun EditorRoute(
     val resources by rememberUpdatedState(LocalResources.current)
 
     LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
+        // Showing a snackbar suspends until it disappears. A later save or close must take
+        // effect immediately, even if the previous confirmation is still on screen.
+        viewModel.events.collectLatest { event ->
             when (event) {
                 EditorEvent.Done -> onDone()
 
