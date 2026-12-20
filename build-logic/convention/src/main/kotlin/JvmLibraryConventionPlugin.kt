@@ -10,6 +10,8 @@ abstract class JvmLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             apply(plugin = "org.jetbrains.kotlin.jvm")
+            // Publish a lint model so app lint also checks the Kotlin-only dependency graph.
+            apply(plugin = "com.android.lint")
 
             configureKotlinJvm()
             configureSpotless()

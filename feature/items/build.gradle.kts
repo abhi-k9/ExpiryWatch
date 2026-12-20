@@ -7,6 +7,8 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.common)
+
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.robolectric)
     // Registers the empty activity the Compose test rule shows content in.

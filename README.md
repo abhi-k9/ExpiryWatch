@@ -39,7 +39,8 @@ that save. Check the cart again for any remaining items.
 
 ## Data and privacy
 
-Inventory and shopping data live on the device. The scanner reads barcodes locally. If a
+The app stores inventory and shopping data on the device. Android can back up or transfer the
+database and settings according to your system preferences. The scanner reads barcodes locally. If a
 barcode has no saved match, online lookup sends it to [Open Food Facts](https://world.openfoodfacts.org).
 Turn off online lookup in **Settings → Advanced options** to skip those requests. Previously
 saved photos can still load over HTTPS from the catalog’s image servers. A blocked or missing

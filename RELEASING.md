@@ -29,8 +29,9 @@ The Release workflow uses these repository secrets under **Settings → Secrets 
 
 ## Publishing a release
 
-Run the tests and lint on both variants before tagging. Update the [changelog](CHANGELOG.md)
-with the version, date and user-visible changes. Keep older notes on GitHub Releases.
+Run the [integration checklist](CONTRIBUTING.md#stabilization-checklist) before tagging.
+Replace “Unreleased” in the [changelog](CHANGELOG.md) with the version and date. Link to
+the previous tag for older notes so the working copy stays short.
 
 The release workflow publishes a [GitHub release](https://github.com/abhi-k9/ExpiryWatch/releases)
 with signed APKs of both flavors and their SHA-256 checksums. Choose one of these two methods.
