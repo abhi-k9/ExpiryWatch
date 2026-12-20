@@ -48,7 +48,13 @@ class ExpiryNotifier @Inject constructor(
         post(summary, snoozeAllIncludesExpiringSoon, update = true)
 
     /** Removes the notification about the item with [itemId]. */
-    fun cancelItemReminder(itemId: Long) = NotificationManagerCompat.from(context).cancel(ITEM_TAG, itemId.toInt())
+    fun cancelItemReminder(
+        itemId: Long,
+    ) = NotificationManagerCompat.from(context).cancel(itemTag(itemId), itemId.toInt())
+
+    // Android identifies notifications by (tag, Int). Keep existing IDs for small keys and
+    // distinguish imported 64-bit keys whose lower bits collide with another item's ID.
+    private fun itemTag(id: Long): String = if (id <= Int.MAX_VALUE) ITEM_TAG else "$ITEM_TAG:$id"
 
     private fun post(summary: ExpirySummary, snoozeAllIncludesExpiringSoon: Boolean, update: Boolean) {
         val notificationManager = NotificationManagerCompat.from(context)
@@ -56,8 +62,13 @@ class ExpiryNotifier @Inject constructor(
         val itemsToShow = summary.expired.take(MAX_ITEM_NOTIFICATIONS)
         // Items finished, snoozed or no longer expired since lose their notification.
         val shown = notificationManager.activeNotifications
-        shown.filter { it.tag == ITEM_TAG && itemsToShow.none { entry -> entry.item.id.toInt() == it.id } }
-            .forEach { notificationManager.cancel(ITEM_TAG, it.id) }
+        for (notification in shown) {
+            val tag = notification.tag ?: continue
+            if (tag != ITEM_TAG && !tag.startsWith("$ITEM_TAG:")) continue
+            if (itemsToShow.none { it.item.id.toInt() == notification.id && itemTag(it.item.id) == tag }) {
+                notificationManager.cancel(tag, notification.id)
+            }
+        }
         if (needingAttention.isEmpty()) {
             notificationManager.cancel(REMINDER_NOTIFICATION_ID)
             log.record { "reminder notification: removed, nothing needs attention" }
@@ -83,7 +94,10 @@ class ExpiryNotifier @Inject constructor(
             return
         }
         log.record { "reminder notification: shown for ${needingAttention.size} items" }
-        itemsToShow.forEach { notificationManager.notify(ITEM_TAG, it.item.id.toInt(), context.itemNotification(it)) }
+        for (entry in itemsToShow) {
+            val id = entry.item.id
+            notificationManager.notify(itemTag(id), id.toInt(), context.itemNotification(entry))
+        }
     }
 
     /** The summary of what needs attention, opening the list filtered to it. */

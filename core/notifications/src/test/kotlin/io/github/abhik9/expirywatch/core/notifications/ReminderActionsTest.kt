@@ -80,6 +80,22 @@ class ReminderActionsTest {
     }
 
     @Test
+    fun importedIdsWithTheSameLowBitsHaveIndependentReminders() = runTest {
+        val imported = (1L shl 32) + 1
+        items.setItems(
+            listOf(
+                TestData.item(id = 1, name = "Milk", expiresInDays = -2),
+                TestData.item(id = imported, name = "Bread", expiresInDays = -1),
+            ),
+        )
+        notifier.showExpiryReminder(getExpirySummary(), snoozeAllIncludesExpiringSoon = true)
+        assertEquals(listOf("Bread", "Milk"), itemNotifications().sortedBy { it })
+        actions(ReminderActions.ACTION_USED_UP, itemId = imported)
+        assertEquals(listOf("Milk"), itemNotifications())
+        assertEquals(ItemStatus.ACTIVE, items.observeItem(1).first()?.status)
+    }
+
+    @Test
     fun finishingAnItemRemovesItsNotificationAndUpdatesTheSummary() = runTest {
         notifier.showExpiryReminder(getExpirySummary(), snoozeAllIncludesExpiringSoon = true)
 
