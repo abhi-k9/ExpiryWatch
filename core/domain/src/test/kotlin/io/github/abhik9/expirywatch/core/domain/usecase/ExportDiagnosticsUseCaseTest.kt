@@ -26,6 +26,6 @@ class ExportDiagnosticsUseCaseTest {
         documents.failWith = IOException("disk full")
 
         assertFalse(export("content://diagnostics"))
-        assertEquals(listOf("diagnostics: export failed: java.io.IOException: disk full"), log.messages)
+        assertEquals(listOf("diagnostics: export failed: java.io.IOException"), log.messages)
     }
 }

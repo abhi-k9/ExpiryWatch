@@ -16,7 +16,7 @@ class ExportDiagnosticsUseCase @Inject constructor(
         documentStore.writeText(uri, diagnostics.report())
         true
     } catch (e: IOException) {
-        log.record { "diagnostics: export failed: $e" }
+        log.record { "diagnostics: export failed: ${e.javaClass.name}" }
         false
     }
 }

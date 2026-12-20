@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
+import io.github.abhik9.expirywatch.core.common.diagnostics.diagnosticTrace
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -34,6 +35,5 @@ object CoroutineScopesModule {
  * error is recorded instead, and the rest of the work in the scope carries on.
  */
 internal fun backgroundErrorHandler(log: EventLog) = CoroutineExceptionHandler { _, error ->
-    error.printStackTrace()
-    log.record { "background work failed: ${error.stackTraceToString()}" }
+    log.record { "background work failed: ${error.diagnosticTrace()}" }
 }

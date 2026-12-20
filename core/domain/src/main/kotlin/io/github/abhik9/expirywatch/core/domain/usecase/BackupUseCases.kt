@@ -55,7 +55,7 @@ class ExportBackupUseCase @Inject constructor(
         documentStore.writeText(uri, BackupCodec.encode(snapshot, exportedAt = Instant.now(clock)))
         BackupResult.Success(snapshot.stats()).also { log.record { "backup: exported ${it.stats}" } }
     } catch (e: IOException) {
-        log.record { "backup: export failed: $e" }
+        log.record { "backup: export failed: ${e.javaClass.name}" }
         BackupResult.IoError
     }
 }
@@ -74,23 +74,23 @@ class ImportBackupUseCase @Inject constructor(
         val snapshot = try {
             BackupCodec.decode(documentStore.readText(uri))
         } catch (e: IOException) {
-            log.record { "backup: import failed: $e" }
+            log.record { "backup: import failed: ${e.javaClass.name}" }
             return BackupResult.IoError
         } catch (e: BackupFormatException) {
-            log.record { "backup: import rejected: ${e.message}" }
+            log.record { "backup: import rejected: ${e.javaClass.name}" }
             return BackupResult.InvalidFile(e.message.orEmpty())
         }
         try {
             backupRepository.restore(snapshot)
         } catch (e: IOException) {
-            log.record { "backup: restore failed: $e" }
+            log.record { "backup: restore failed: ${e.javaClass.name}" }
             return BackupResult.IoError
         }
         // Room has committed. A retry would replace the restored data a second time.
         try {
             snapshot.shopping?.let { settingsRepository.setShoppingAisleOrder(it.aisleOrder) }
         } catch (e: IOException) {
-            log.record { "backup: imported data but could not save aisle order: $e" }
+            log.record { "backup: imported data but could not save aisle order: ${e.javaClass.name}" }
             return BackupResult.Success(snapshot.stats(), aisleOrderWriteFailed = true)
         }
         return BackupResult.Success(snapshot.stats()).also { log.record { "backup: imported ${it.stats}" } }
@@ -132,7 +132,7 @@ class RunAutoBackupUseCase @Inject constructor(
                 .forEach { backupFolder.delete(folder, it) }
             BackupResult.Success(snapshot.stats()).also { log.record { "backup: automatic backup done, ${it.stats}" } }
         } catch (e: IOException) {
-            log.record { "backup: automatic backup failed: $e" }
+            log.record { "backup: automatic backup failed: ${e.javaClass.name}" }
             BackupResult.IoError
         }
         settingsRepository.setLastAutoBackup(AutoBackupRun(at = now, failed = result !is BackupResult.Success))

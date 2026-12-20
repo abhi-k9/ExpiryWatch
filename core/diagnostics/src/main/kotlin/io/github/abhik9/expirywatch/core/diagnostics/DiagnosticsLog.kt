@@ -2,10 +2,10 @@ package io.github.abhik9.expirywatch.core.diagnostics
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import android.util.Log
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
+import io.github.abhik9.expirywatch.core.common.diagnostics.diagnosticTrace
 import java.io.File
 import java.io.IOException
 import java.time.Clock
@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
  * - Local: kept in the app's no-backup storage, it only leaves the device when the user exports it.
  * - Bounded: rotated into a single previous file once the current one reaches [maxFileBytes].
  * - Cheap when off: messages aren't even built.
- * - [record] captures the caller's timestamp and thread name, then queues the disk write.
+ * - [record] captures the caller's timestamp and thread category, then queues the disk write.
  *   The crash handler uses [recordNow] to finish the write before the process exits.
  */
 @Singleton
@@ -49,8 +49,8 @@ class DiagnosticsLog internal constructor(
     // including while the app is crashing.
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val dir = File(context.noBackupFilesDir, "diagnostics")
-    private val current = File(dir, "diagnostics.log")
-    private val previous = File(dir, "diagnostics.1.log")
+    private val current = File(dir, "events.log")
+    private val previous = File(dir, "events.1.log")
     private val lock = Any()
 
     /** Runs after the lines already queued, so reads and clears see every earlier [record]. */
@@ -63,6 +63,14 @@ class DiagnosticsLog internal constructor(
 
     /** Size of the recorded log, in bytes. */
     val size: StateFlow<Long> = _size.asStateFlow()
+
+    init {
+        // Old logs could contain raw barcodes and provider messages. Never mix them into a new export.
+        writer.execute {
+            File(dir, "diagnostics.log").delete()
+            File(dir, "diagnostics.1.log").delete()
+        }
+    }
 
     override fun record(message: () -> String) {
         if (!_isRecording.value) return
@@ -89,7 +97,7 @@ class DiagnosticsLog internal constructor(
         val default = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             // Never let diagnostics get in the way of the regular crash handling.
-            runCatching { recordNow { "crash in ${thread.name}: ${error.stackTraceToString()}" } }
+            runCatching { recordNow { "crash: ${error.diagnosticTrace()}" } }
             default?.uncaughtException(thread, error)
         }
     }
@@ -118,22 +126,22 @@ class DiagnosticsLog internal constructor(
         val text = try {
             message()
         } catch (e: RuntimeException) {
-            "<message failed: $e>"
+            "<message failed: ${e.javaClass.name}>"
         }
         val now = OffsetDateTime.now(clock).truncatedTo(ChronoUnit.MILLIS)
-        return "$now [${Thread.currentThread().name}] $text\n"
+        val thread = if (Thread.currentThread().name == "main") "main" else "worker"
+        return "$now [$thread] ${text.take(MAX_MESSAGE_CHARS)}\n"
     }
 
     private fun append(line: String) = synchronized(lock) {
         try {
             dir.mkdirs()
             if (current.length() >= maxFileBytes) {
-                previous.delete()
-                current.renameTo(previous)
+                if (!current.renameTo(previous)) return@synchronized
             }
             current.appendText(line)
-        } catch (e: IOException) {
-            Log.w(TAG, "Couldn't record diagnostics", e)
+        } catch (_: IOException) {
+            // Recording is best effort. A full disk must not crash the app or expose file paths.
         }
         _size.value = storedSize()
     }
@@ -141,7 +149,7 @@ class DiagnosticsLog internal constructor(
     private fun storedSize(): Long = current.length() + previous.length()
 
     private companion object {
-        const val TAG = "ExpiryWatch"
+        const val MAX_MESSAGE_CHARS = 16 * 1024
         const val PREFERENCES_NAME = "diagnostics"
         const val KEY_RECORDING = "recording"
         const val MAX_FILE_BYTES = 256 * 1024L

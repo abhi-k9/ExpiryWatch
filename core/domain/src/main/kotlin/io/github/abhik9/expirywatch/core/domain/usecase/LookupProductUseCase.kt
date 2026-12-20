@@ -37,18 +37,18 @@ class LookupProductUseCase @Inject constructor(
         if (barcode.isEmpty()) return ProductLookupResult.NotFound
 
         history.find(barcode)?.let { product ->
-            log.record { "lookup ${barcode.forLog()}: found in history" }
+            log.record { "lookup: found in history" }
             return ProductLookupResult.Found(product)
         }
 
         // Online catalogs only know retail product codes (EAN/UPC), not e.g. QR codes.
         if (!barcode.isRetailProductCode()) {
-            log.record { "lookup ${barcode.forLog()}: not a retail product code" }
+            log.record { "lookup: not a retail product code" }
             return ProductLookupResult.NotFound
         }
 
         if (!settingsRepository.settings.first().onlineProductLookup) {
-            log.record { "lookup $barcode: not in history, and online lookup is off" }
+            log.record { "lookup: not in history, and online lookup is off" }
             return ProductLookupResult.NotFoundOnlineLookupOff
         }
 
@@ -57,10 +57,10 @@ class LookupProductUseCase @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.record { "lookup $barcode: catalog unavailable: $e" }
+            log.record { "lookup: catalog unavailable: ${e.javaClass.name}" }
             return ProductLookupResult.CatalogUnavailable
         }
-        log.record { "lookup $barcode: ${if (product == null) "not in" else "found in"} the catalog" }
+        log.record { "lookup: ${if (product == null) "not in" else "found in"} the catalog" }
         return product?.let(ProductLookupResult::Found) ?: ProductLookupResult.NotFound
     }
 }
@@ -69,6 +69,3 @@ private val retailCodeLengths = setOf(8, 12, 13, 14)
 
 /** EAN-8, UPC-A, EAN-13 or GTIN-14. */
 internal fun String.isRetailProductCode(): Boolean = length in retailCodeLengths && all(Char::isDigit)
-
-/** Other codes, such as QR codes, can contain personal data, so only their length is recorded. */
-private fun String.forLog(): String = if (isRetailProductCode()) this else "of $length characters"

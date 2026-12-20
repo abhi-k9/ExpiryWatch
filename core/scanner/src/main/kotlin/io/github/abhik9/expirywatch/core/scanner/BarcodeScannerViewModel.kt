@@ -15,6 +15,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
+import io.github.abhik9.expirywatch.core.common.diagnostics.diagnosticTrace
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -65,7 +66,7 @@ class BarcodeScannerViewModel @Inject constructor(
         }
     } catch (e: RuntimeException) {
         // E.g. ML Kit missing a component: the user can still type the barcode.
-        log.record { "scanner: barcode reader unavailable: ${e.stackTraceToString()}" }
+        log.record { "scanner: barcode reader unavailable: ${e.diagnosticTrace()}" }
         _isUnavailable.value = true
         null
     }
@@ -105,7 +106,7 @@ class BarcodeScannerViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.record { "scanner: camera unavailable: $e" }
+            log.record { "scanner: camera unavailable: ${e.javaClass.name}" }
             _isUnavailable.value = true
             return
         }

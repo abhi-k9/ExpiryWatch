@@ -47,7 +47,7 @@ class LookupProductUseCaseTest {
     fun reportsAnUnreachableCatalog() = runTest {
         catalog.isOffline = true
         assertEquals(ProductLookupResult.CatalogUnavailable, lookup(ean))
-        assertTrue(log.messages.single().startsWith("lookup $ean: catalog unavailable: "), log.messages.single())
+        assertTrue(log.messages.single().startsWith("lookup: catalog unavailable: "), log.messages.single())
     }
 
     @Test
@@ -59,7 +59,7 @@ class LookupProductUseCaseTest {
     }
 
     @Test
-    fun recordsOutcomesButNotTheContentOfOtherCodes() = runTest {
+    fun recordsOnlyTheOutcomeForRetailAndNonRetailCodes() = runTest {
         catalog.products[ean] = ProductInfo(barcode = ean, name = "Nutella", source = ProductSource.OPEN_FOOD_FACTS)
 
         lookup(ean)
@@ -68,9 +68,9 @@ class LookupProductUseCaseTest {
 
         assertEquals(
             listOf(
-                "lookup $ean: found in the catalog",
-                "lookup 4006381333931: not in the catalog",
-                "lookup of 22 characters: not a retail product code",
+                "lookup: found in the catalog",
+                "lookup: not in the catalog",
+                "lookup: not a retail product code",
             ),
             log.messages,
         )

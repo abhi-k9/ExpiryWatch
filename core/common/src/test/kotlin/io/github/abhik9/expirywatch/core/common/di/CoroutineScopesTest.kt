@@ -19,8 +19,9 @@ class CoroutineScopesTest {
         var ranAfterwards = false
         scope.launch { ranAfterwards = true }.join()
 
-        val expected = "background work failed: java.lang.IllegalStateException: widget update failed"
+        val expected = "background work failed: java.lang.IllegalStateException"
         assertTrue(messages.single().startsWith(expected), messages.single())
+        assertTrue("widget update failed" !in messages.single())
         assertEquals(true, ranAfterwards)
     }
 }

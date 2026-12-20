@@ -32,7 +32,6 @@ internal class AppDiagnosticsSection @Inject constructor(
         return listOf(
             "Version: ${info.versionName} (${PackageInfoCompat.getLongVersionCode(info)}), ${context.packageName}",
             "Barcode scanning: ${appInfo.barcodeEngine}, debuggable: ${context.isDebuggable}",
-            "Installed: ${info.firstInstallTime.asDateTime()}, updated: ${info.lastUpdateTime.asDateTime()}",
         )
     }
 
@@ -51,9 +50,9 @@ internal class DeviceDiagnosticsSection @Inject constructor(
 
     override suspend fun describe(): List<String> = buildList {
         val power = context.getSystemService(PowerManager::class.java)
-        add("Device: ${Build.MANUFACTURER} ${Build.MODEL}, build ${Build.DISPLAY}")
+        add("Manufacturer: ${Build.MANUFACTURER}")
         add("Android: ${Build.VERSION.RELEASE} (API $SDK_INT)")
-        add("Locale: ${Locale.getDefault().toLanguageTag()}, time zone: ${ZoneId.systemDefault()}")
+        add("Language: ${Locale.getDefault().language}")
         add("Power save mode: ${power.isPowerSaveMode}")
         add("Ignoring battery optimizations: ${power.isIgnoringBatteryOptimizations(context.packageName)}")
         if (SDK_INT >= Build.VERSION_CODES.P) {
@@ -97,8 +96,7 @@ internal class ProcessExitsDiagnosticsSection @Inject constructor(
         .getHistoricalProcessExitReasons(context.packageName, 0, MAX_EXITS)
         .map { exit ->
             val reason = EXIT_REASONS.getOrNull(exit.reason) ?: "reason ${exit.reason}"
-            "${exit.timestamp.asDateTime()} $reason, status ${exit.status}, importance ${exit.importance}: " +
-                exit.description.orEmpty()
+            "${exit.timestamp.asDateTime()} $reason, status ${exit.status}, importance ${exit.importance}"
         }
 
     private companion object {

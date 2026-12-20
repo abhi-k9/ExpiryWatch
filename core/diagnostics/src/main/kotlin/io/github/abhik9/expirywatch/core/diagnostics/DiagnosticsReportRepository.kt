@@ -44,6 +44,6 @@ internal class DiagnosticsReportRepository @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        listOf("Unavailable: $e")
+        listOf("Unavailable: ${e.javaClass.name}")
     }
 }

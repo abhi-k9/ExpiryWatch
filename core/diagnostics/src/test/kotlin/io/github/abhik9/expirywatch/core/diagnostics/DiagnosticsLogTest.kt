@@ -51,7 +51,7 @@ class DiagnosticsLogTest {
         log.record { "first" }
         log.record { "second" }
 
-        val thread = Thread.currentThread().name
+        val thread = if (Thread.currentThread().name == "main") "main" else "worker"
         val expected = "2026-03-10T12:00Z [$thread] first\n2026-03-10T12:00Z [$thread] second\n"
         assertEquals(expected, log.read())
         assertEquals(expected.toByteArray().size.toLong(), log.size.value)
@@ -94,7 +94,21 @@ class DiagnosticsLogTest {
 
         log.record { error("boom") }
 
-        assertTrue(log.read().trim().endsWith("<message failed: java.lang.IllegalStateException: boom>"))
+        assertTrue(log.read().trim().endsWith("<message failed: java.lang.IllegalStateException>"))
+    }
+
+    @Test
+    fun upgradeExcludesBothLegacyFilesAndBoundsAnOversizedEvent() = runTest {
+        val dir = context.noBackupFilesDir.resolve("diagnostics").apply { mkdirs() }
+        val legacy = listOf(dir.resolve("diagnostics.log"), dir.resolve("diagnostics.1.log"))
+        legacy.forEach { it.writeText("private barcode") }
+        val log = newLog()
+        log.setRecording(true)
+        log.record { "x".repeat(100_000) }
+
+        assertTrue(legacy.none { it.exists() })
+        assertFalse("private barcode" in log.read())
+        assertTrue(log.size.value in 1..20_000L)
     }
 
     @Test
@@ -129,7 +143,7 @@ class DiagnosticsLogTest {
             Version: 1.0.0
 
             == Broken ==
-            Unavailable: java.lang.IllegalStateException: boom
+            Unavailable: java.lang.IllegalStateException
 
             == Device ==
             Android: 16
