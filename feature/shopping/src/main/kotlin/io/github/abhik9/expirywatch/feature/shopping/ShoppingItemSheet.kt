@@ -117,7 +117,7 @@ internal fun ShoppingItemSheet(
             }
             PickerField(
                 label = stringResource(R.string.feature_shopping_category),
-                selectedText = categories.firstOrNull { it.id == categoryId }?.label(),
+                selectedId = categoryId,
                 noneText = stringResource(R.string.feature_shopping_none),
                 options = categories.map { it.id to it.label() },
                 onSelect = { categoryId = it },

@@ -272,7 +272,7 @@ private fun PutAwayRowItem(
                 )
                 PickerField(
                     label = stringResource(R.string.feature_shopping_location),
-                    selectedText = row.draft.location?.let { "${it.emoji} ${it.name}" },
+                    selectedId = row.draft.location?.id,
                     noneText = stringResource(R.string.feature_shopping_none),
                     options = locationOptions,
                     onSelect = onLocationChange,

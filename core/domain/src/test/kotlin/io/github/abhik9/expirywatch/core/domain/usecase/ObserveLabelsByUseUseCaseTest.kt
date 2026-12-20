@@ -24,23 +24,23 @@ class ObserveLabelsByUseUseCaseTest {
         val names = listOf("Attic", "Bathroom", "Cellar", "Drawer", "Freezer", "Fridge", "Garage", "Pantry")
         val labels = names.mapIndexed { index, name -> (index + 1L) to name }
         val id = labels.toMap().entries.associate { (k, v) -> v to k }
-        val uses = listOf(
+        val uses = LabelUsage().apply {
             // Fridge 3 times, Pantry twice, Freezer twice but longer ago.
-            LabelUse(id.getValue("Fridge"), at(1)),
-            LabelUse(id.getValue("Fridge"), at(2)),
-            LabelUse(id.getValue("Fridge"), at(3)),
-            LabelUse(id.getValue("Pantry"), at(10)),
-            LabelUse(id.getValue("Pantry"), at(11)),
-            LabelUse(id.getValue("Freezer"), at(4)),
-            LabelUse(id.getValue("Freezer"), at(5)),
+            record(id.getValue("Fridge"), at(1))
+            record(id.getValue("Fridge"), at(2))
+            record(id.getValue("Fridge"), at(3))
+            record(id.getValue("Pantry"), at(10))
+            record(id.getValue("Pantry"), at(11))
+            record(id.getValue("Freezer"), at(4))
+            record(id.getValue("Freezer"), at(5))
             // Used once each, most recently Cellar, then Attic, then Garage, then Drawer.
-            LabelUse(id.getValue("Cellar"), at(30)),
-            LabelUse(id.getValue("Attic"), at(20)),
-            LabelUse(id.getValue("Garage"), at(15)),
-            LabelUse(id.getValue("Drawer"), at(12)),
-        )
+            record(id.getValue("Cellar"), at(30))
+            record(id.getValue("Attic"), at(20))
+            record(id.getValue("Garage"), at(15))
+            record(id.getValue("Drawer"), at(12))
+        }
 
-        val ordered = orderByUse(labels, uses) { it.first }.map { it.second }
+        val ordered = uses.ordered(labels) { it.first }.map { it.second }
 
         assertEquals(
             listOf("Fridge", "Pantry", "Cellar", "Attic", "Garage", "Bathroom", "Drawer", "Freezer"),
@@ -52,7 +52,7 @@ class ObserveLabelsByUseUseCaseTest {
     fun withoutUsesTheOrderIsByName() {
         val labels = listOf(1L to "Attic", 2L to "Cellar", 3L to "Fridge")
 
-        assertEquals(labels, orderByUse(labels, emptyList()) { it.first })
+        assertEquals(labels, LabelUsage().ordered(labels) { it.first })
     }
 
     @Test

@@ -15,36 +15,55 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** That a category, location or group was given to an item, and when: when the item was last saved. */
-data class LabelUse(val labelId: Long, val at: Instant)
-
-/** How many of the most often used labels lead the list, before the most recently used ones. */
-const val MOST_OFTEN_USED_COUNT = 2
-
-/** How many of the most recently used labels follow the most often used ones. */
-const val MOST_RECENTLY_USED_COUNT = 3
-
 /**
- * Orders [labels], given sorted by name, as they're offered when picking one: the
- * [MOST_OFTEN_USED_COUNT] used most often, then the [MOST_RECENTLY_USED_COUNT] of the others used
- * most recently, then the rest by name. Labels that were never used only come in the rest.
+ * A small index per label type. Build it once per inventory emission and reuse it for the
+ * full picker and recent shortcuts. Its size depends on distinct labels, not package count.
  */
-fun <T> orderByUse(labels: List<T>, uses: List<LabelUse>, id: (T) -> Long): List<T> {
-    val counts = uses.groupingBy { it.labelId }.eachCount()
-    val lastUsed = uses.groupBy { it.labelId }.mapValues { (_, all) -> all.maxOf { it.at } }
-    val mostOften = labels
-        .filter { id(it) in counts }
-        .sortedWith(compareByDescending<T> { counts.getValue(id(it)) }.thenByDescending { lastUsed.getValue(id(it)) })
-        .take(MOST_OFTEN_USED_COUNT)
-    val mostRecent = labels
-        .filter { id(it) in lastUsed && it !in mostOften }
-        .sortedByDescending { lastUsed.getValue(id(it)) }
-        .take(MOST_RECENTLY_USED_COUNT)
-    val top = mostOften + mostRecent
-    return top + labels.filterNot { it in top }
+internal class LabelUsage {
+    private class Stats(var count: Int, var last: Instant)
+
+    private val stats = mutableMapOf<Long, Stats>()
+
+    fun record(id: Long?, at: Instant) {
+        if (id == null) return
+        val entry = stats.getOrPut(id) { Stats(0, at) }
+        entry.count++
+        if (at > entry.last) entry.last = at
+    }
+
+    /** Stable sorts preserve the repository's alphabetical order for ties and unused labels. */
+    fun <T> ordered(labels: List<T>, id: (T) -> Long): List<T> {
+        val used = labels.filter { id(it) in stats }
+        val often = used.sortedWith(
+            compareByDescending<T> { stats.getValue(id(it)).count }.thenByDescending { stats.getValue(id(it)).last },
+        ).take(MOST_OFTEN)
+        val top = often + recent(used.filterNot { it in often }, id)
+        return top + labels.filterNot { it in top }
+    }
+
+    fun <T> recent(labels: List<T>, id: (T) -> Long): List<T> = labels.filter { id(it) in stats }
+        .sortedByDescending { stats.getValue(id(it)).last }
+        .take(MOST_RECENT)
+
+    private companion object {
+        const val MOST_OFTEN = 2
+        const val MOST_RECENT = 3
+    }
 }
 
-/** Categories, locations and groups ordered by [orderByUse], plus recent category shortcuts. */
+private class InventoryUsage {
+    val categories = LabelUsage()
+    val locations = LabelUsage()
+    val groups = LabelUsage()
+
+    fun record(item: Item) {
+        categories.record(item.category?.id, item.updatedAt)
+        locations.record(item.location?.id, item.updatedAt)
+        groups.record(item.customGroup?.id, item.updatedAt)
+    }
+}
+
+/** Categories, locations and groups ordered by [LabelUsage.ordered], plus recent category shortcuts. */
 data class LabelsByUse(
     val categories: List<Category> = emptyList(),
     val locations: List<StorageLocation> = emptyList(),
@@ -65,32 +84,29 @@ class ObserveLabelsByUseUseCase @Inject constructor(
     private val clock: Clock,
 ) {
     operator fun invoke(): Flow<LabelsByUse> {
-        val items = combine(
+        val usage = combine(
             itemRepository.observeActiveItems(),
             itemRepository.observeFinishedItems(since = LocalDate.now(clock).minusDays(LOOK_BACK_DAYS)),
-        ) { active, finished -> active + finished }
+        ) { active, finished ->
+            InventoryUsage().apply {
+                active.forEach(::record)
+                finished.forEach(::record)
+            }
+        }
         return combine(
             categoryRepository.observeCategories(),
             locationRepository.observeLocations(),
             groupRepository.observeGroups(),
-            items,
-        ) { categories, locations, groups, all ->
-            val lastCategoryUse = all.usesOf { it.category?.id }
-                .groupBy { it.labelId }
-                .mapValues { (_, uses) -> uses.maxOf { it.at } }
+            usage,
+        ) { categories, locations, groups, index ->
             LabelsByUse(
-                categories = orderByUse(categories, all.usesOf { it.category?.id }) { it.id },
-                locations = orderByUse(locations, all.usesOf { it.location?.id }) { it.id },
-                groups = orderByUse(groups, all.usesOf { it.customGroup?.id }) { it.id },
-                recentCategories = categories.filter { it.id in lastCategoryUse }
-                    .sortedByDescending { lastCategoryUse.getValue(it.id) }
-                    .take(MOST_RECENTLY_USED_COUNT),
+                categories = index.categories.ordered(categories) { it.id },
+                locations = index.locations.ordered(locations) { it.id },
+                groups = index.groups.ordered(groups) { it.id },
+                recentCategories = index.categories.recent(categories) { it.id },
             )
         }
     }
-
-    private fun List<Item>.usesOf(label: (Item) -> Long?): List<LabelUse> =
-        mapNotNull { item -> label(item)?.let { LabelUse(it, item.updatedAt) } }
 
     private companion object {
         const val LOOK_BACK_DAYS = 365L

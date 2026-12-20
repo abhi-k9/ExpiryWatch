@@ -52,7 +52,7 @@ import io.github.abhik9.expirywatch.core.model.QuantityUnit
 @Composable
 fun PickerField(
     label: String,
-    selectedText: String?,
+    selectedId: Long?,
     noneText: String?,
     options: List<Pair<Long, String>>,
     onSelect: (Long?) -> Unit,
@@ -60,6 +60,9 @@ fun PickerField(
     addText: String? = null,
     onAdd: () -> Unit = {},
 ) {
+    // Distinct shopping lists or labels can have identical display text.
+    val selectedIndex = options.indexOfFirst { it.first == selectedId }
+    val selectedText = options.getOrNull(selectedIndex)?.second
     var expanded by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -88,7 +91,6 @@ fun PickerField(
         )
     }
     if (expanded) {
-        val selectedIndex = options.indexOfFirst { it.second == selectedText }
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = (selectedIndex + (if (noneText != null) 1 else 0) - 2).coerceAtLeast(0),
         )
@@ -112,7 +114,7 @@ fun PickerField(
                         }
                     }
                     items(options, key = { it.first }) { (id, text) ->
-                        PickerOption(text, text == selectedText) {
+                        PickerOption(text, id == selectedId) {
                             expanded = false
                             onSelect(id)
                         }
@@ -165,7 +167,7 @@ fun QuantityUnitPicker(
     val options = QuantityUnit.entries.map { it.ordinal.toLong() to it.label() }
     PickerField(
         label = label,
-        selectedText = options[selected.ordinal].second,
+        selectedId = selected.ordinal.toLong(),
         noneText = null,
         options = options,
         onSelect = { id -> QuantityUnit.entries.firstOrNull { it.ordinal.toLong() == id }?.let(onSelect) },

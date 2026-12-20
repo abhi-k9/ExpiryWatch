@@ -113,7 +113,7 @@ internal fun AddFromTextScreen(
         ) {
             PickerField(
                 label = stringResource(R.string.feature_shopping_add_to_label),
-                selectedText = lists.firstOrNull { it.list.id == listId }?.list?.name,
+                selectedId = listId,
                 noneText = null,
                 options = lists.map { it.list.id to it.list.name },
                 onSelect = { id -> id?.let(onListChange) },

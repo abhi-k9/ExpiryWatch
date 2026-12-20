@@ -371,13 +371,10 @@ internal fun EditorScreen(
             )
 
             SectionHeader(stringResource(R.string.feature_editor_section_details), Modifier.padding(top = 8.dp))
-            val selectedCategory = labels.categories.firstOrNull { it.id == form.categoryId }
-            val selectedLocation = labels.locations.firstOrNull { it.id == form.locationId }
-            val selectedGroup = labels.groups.firstOrNull { it.id == form.groupId }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PickerField(
                     label = stringResource(R.string.feature_editor_category),
-                    selectedText = selectedCategory?.let { "${it.emoji} ${it.name}" },
+                    selectedId = form.categoryId,
                     noneText = stringResource(R.string.feature_editor_none),
                     options = remember(labels.categories) {
                         labels.categories.sortedBy { it.name.lowercase() }.map { it.id to "${it.emoji} ${it.name}" }
@@ -389,7 +386,7 @@ internal fun EditorScreen(
                 )
                 PickerField(
                     label = stringResource(R.string.feature_editor_location),
-                    selectedText = selectedLocation?.let { "${it.emoji} ${it.name}" },
+                    selectedId = form.locationId,
                     noneText = stringResource(R.string.feature_editor_none),
                     options = remember(labels.locations) {
                         labels.locations.sortedBy { it.name.lowercase() }.map { it.id to "${it.emoji} ${it.name}" }
@@ -417,7 +414,7 @@ internal fun EditorScreen(
             }
             PickerField(
                 label = stringResource(R.string.feature_editor_group),
-                selectedText = selectedGroup?.let { "${it.emoji} ${it.name}" },
+                selectedId = form.groupId,
                 noneText = stringResource(R.string.feature_editor_no_group),
                 options = remember(labels.groups) {
                     labels.groups.sortedBy { it.name.lowercase() }.map { it.id to "${it.emoji} ${it.name}" }
