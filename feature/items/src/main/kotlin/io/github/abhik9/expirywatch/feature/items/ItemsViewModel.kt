@@ -10,6 +10,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.abhik9.expirywatch.core.common.di.AppDispatcher
+import io.github.abhik9.expirywatch.core.common.di.Dispatcher
 import io.github.abhik9.expirywatch.core.domain.repository.CategoryRepository
 import io.github.abhik9.expirywatch.core.domain.repository.CustomGroupRepository
 import io.github.abhik9.expirywatch.core.domain.repository.ItemRepository
@@ -39,7 +41,7 @@ import io.github.abhik9.expirywatch.core.model.ItemSortOrder
 import io.github.abhik9.expirywatch.core.model.ItemStatus
 import io.github.abhik9.expirywatch.core.model.StorageLocation
 import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -60,12 +63,12 @@ sealed interface ItemsUiState {
 
     data class Success(
         val overview: ItemsOverview,
-        val query: ItemQuery,
         val categories: List<Category>,
         val locations: List<StorageLocation>,
         /** The ids of the listed items picked to act on together; empty when not selecting. */
         val selection: Set<Long> = emptySet(),
     ) : ItemsUiState {
+        val query: ItemQuery get() = overview.query
         val isSelecting: Boolean get() = selection.isNotEmpty()
     }
 }
@@ -113,6 +116,7 @@ class ItemsViewModel @AssistedInject constructor(
     private val groupRepository: CustomGroupRepository,
     observeLabelsByUse: ObserveLabelsByUseUseCase,
     observeReminderProblems: ObserveReminderProblemsUseCase,
+    @Dispatcher(AppDispatcher.Default) private val computation: CoroutineDispatcher,
     private val recentlyDeleted: RecentlyDeletedItems,
     private val deleteItem: DeleteItemUseCase,
 ) : ViewModel() {
@@ -128,7 +132,7 @@ class ItemsViewModel @AssistedInject constructor(
         if (text.isBlank()) {
             items
         } else {
-            withContext(Dispatchers.Default) {
+            withContext(computation) {
                 items.filter(ItemSearch(text)::matches)
             }
         }
@@ -152,15 +156,19 @@ class ItemsViewModel @AssistedInject constructor(
     }
 
     val uiState: StateFlow<ItemsUiState> = combine(
-        observeItems(query),
-        query,
+        // Filtering, sorting and grouping can touch the entire inventory on every keystroke.
+        observeItems(query).flowOn(computation),
         categoryRepository.observeCategories(),
         locationRepository.observeLocations(),
         snapshotFlow { selectedIds },
-    ) { overview, currentQuery, categories, locations, selected ->
+    ) { overview, categories, locations, selected ->
         // Items no longer listed, such as ones used up meanwhile, aren't selected any more.
-        val selection = overview.items.mapNotNullTo(mutableSetOf()) { entry -> entry.item.id.takeIf { it in selected } }
-        ItemsUiState.Success(overview, currentQuery, categories, locations, selection)
+        val selection = if (selected.isEmpty()) {
+            emptySet()
+        } else {
+            overview.items.mapNotNullTo(mutableSetOf()) { entry -> entry.item.id.takeIf { it in selected } }
+        }
+        ItemsUiState.Success(overview, categories, locations, selection)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

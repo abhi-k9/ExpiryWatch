@@ -44,6 +44,7 @@ internal class ItemsFixture {
 
     fun viewModel(initialStatus: ExpiryStatus? = null) = ItemsViewModel(
         initialStatus = initialStatus,
+        computation = kotlinx.coroutines.Dispatchers.Main,
         observeItems = ObserveItemsUseCase(items, settings, ObserveTodayUseCase(TestTime.clock)),
         itemRepository = items,
         categoryRepository = FakeCategoryRepository(listOf(TestData.dairy, TestData.produce)),

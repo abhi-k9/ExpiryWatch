@@ -52,6 +52,18 @@ class ItemsViewModelTest {
         }
     }
 
+    @Test
+    fun aNewFilterArrivesWithItsRows() = runTest {
+        val model = viewModel()
+        model.uiState.filterIsInstance<ItemsUiState.Success>().test {
+            assertEquals(3, awaitItem().overview.items.size)
+            model.onStatusFilterChange(ExpiryStatus.EXPIRED)
+            val filtered = awaitItem()
+            assertEquals(ExpiryStatus.EXPIRED, filtered.query.status)
+            assertEquals(listOf("Yogurt"), filtered.overview.items.map { it.item.name })
+        }
+    }
+
     /** Selects or unselects the items with [ids] together, as a product group does. */
     private fun ItemsViewModel.toggle(vararg ids: Long) {
         toggleSelection(items.currentItems.filter { it.id in ids })

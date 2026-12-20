@@ -78,6 +78,8 @@ data class ItemSection(
 }
 
 data class ItemsOverview(
+    /** Emit the filters with their results so the UI never pairs a new query with stale rows. */
+    val query: ItemQuery,
     /** Items matching every filter of the query, sorted by [sortOrder]. */
     val items: List<ItemWithExpiry>,
     /**
@@ -143,14 +145,20 @@ internal fun buildItemsOverview(
         .map { it.withExpiry(today, expiringSoonDays) }
         .toList()
 
-    val statusCounts = ExpiryStatus.entries.associateWith { status ->
-        matchingExceptStatus.count { it.status == status }
-    }
+    // Keep zero-count chips and tally all statuses in one pass.
+    val counts = IntArray(ExpiryStatus.entries.size)
+    matchingExceptStatus.forEach { counts[it.status.ordinal]++ }
+    val statusCounts = ExpiryStatus.entries.associateWith { counts[it.ordinal] }
 
     val sortComparator = sortOrder.comparator()
-    val visible = matchingExceptStatus
-        .filter { query.status == null || it.status == query.status }
-        .sortedWith(sortComparator)
+    val matching = if (query.status == null) {
+        matchingExceptStatus
+    } else {
+        matchingExceptStatus.filter {
+            it.status == query.status
+        }
+    }
+    val visible = matching.sortedWith(sortComparator)
 
     val sections = when {
         !sortOrder.sectionsByStatus || query.status != null ->
@@ -165,6 +173,7 @@ internal fun buildItemsOverview(
     }
 
     return ItemsOverview(
+        query = query,
         items = visible,
         sections = sections,
         statusCounts = statusCounts,
