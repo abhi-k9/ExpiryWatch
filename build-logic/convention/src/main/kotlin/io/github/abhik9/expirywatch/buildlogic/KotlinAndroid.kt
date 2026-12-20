@@ -20,7 +20,7 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
 
         testOptions.animationsDisabled = true
         testOptions.unitTests.isIncludeAndroidResources = true
-        sourceSets.getByName("test").resources.srcDir(rootProject.file("build-logic/test-resources"))
+        sourceSets.getByName("test").resources.directories.add(rootProject.file("build-logic/test-resources").path)
 
         defaultConfig.apply {
             minSdk = AndroidSdk.MIN

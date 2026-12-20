@@ -39,10 +39,10 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import io.github.abhik9.expirywatch.core.ui.ProductImage
 import io.github.abhik9.expirywatch.core.model.ProductSource
 import io.github.abhik9.expirywatch.core.ui.DateField
 import io.github.abhik9.expirywatch.core.ui.PickDateDialog
+import io.github.abhik9.expirywatch.core.ui.ProductImage
 import io.github.abhik9.expirywatch.core.ui.formatMedium
 import java.time.LocalDate
 
