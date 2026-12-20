@@ -57,7 +57,8 @@ selects the scanner implementation for each flavor.
 3. [SaveItemUseCase][save-item] validates the batch. For an edit, [RoomItemRepository][room-items]
    compares the original row with the stored row inside the write transaction. A finish, snooze
    or group change can leave the edit timestamp unchanged, so comparing timestamps would miss
-   a conflict. A conflict keeps the draft open and skips the extra packages and barcode history.
+   a conflict. Room commits the item, extra packages and barcode entry together. A conflict or
+   storage failure keeps the draft open. A retry starts from the same fields.
 4. To reproduce the race, open a draft, mark the same item used up from a reminder, then save
    the draft. Check that the finish date remains in History. The [Room tests][room-test] also
    cover deletion during an edit and two edits made from the same snapshot.
@@ -102,7 +103,25 @@ Run these checks from the repository root after changing the editor.
   committed the restored data when DataStore saves this preference, so the UI reports which
   setting still needs attention.
 
-For the full set of tests, formatting and lint commands, see [Testing and checks](README.md#testing-and-checks).
+## Stabilization checklist
+
+- [ ] Run [formatting, JVM and Android tests, and lint](README.md#testing-and-checks).
+      Check both flavors. Keep SDK and dependency changes in the conventions and version catalog.
+- [ ] Rebuild the Room schema with `./gradlew :core:database:kspDebugKotlin`. Inspect
+      `git status --short core/database/schemas` and retain historical migration inputs.
+- [ ] Exercise the reminder, quick actions, Undo, History, shopping and put-away flow.
+      Test repeated taps, a stale editor, failed storage and a retry with multiple packages.
+- [ ] Change a filter while data is loading. [ItemsOverview][overview] carries the query
+      used for its rows. Sorting runs on an injected dispatcher. In tests, provide the
+      dispatcher installed by the main-dispatcher rule.
+- [ ] Check both legacy and current backup imports. Test a failed write before rotation,
+      a same-day retry and a missing document permission. Keep provider paths, barcodes,
+      item names and exception messages out of diagnostics and CI output.
+- [ ] Run `./gradlew assemblePlayRelease assembleFossRelease` with test credentials.
+      On a device, check camera permission and scanning in both flavors, alarm delivery,
+      widget updates and the system file picker. See [release verification](RELEASING.md#verify-an-update).
+- [ ] Review the tracked diff, local documentation links, workflow permissions and ignored
+      secrets. Keep generated artifacts out of commits. Use one CI run for the reviewed commit.
 
 [midnight-test]: core/domain/src/test/kotlin/io/github/abhik9/expirywatch/core/domain/usecase/ObserveTodayUseCaseTest.kt
 [expiry]: core/model/src/main/kotlin/io/github/abhik9/expirywatch/core/model/ItemExpiry.kt

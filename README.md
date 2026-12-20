@@ -7,111 +7,63 @@ Built with Kotlin, Jetpack Compose and Material 3, following Google's recommende
 
 New contributors can [build a debug APK](#building) or [find the implementation and tests for a feature](CONTRIBUTING.md).
 
-## Features
+## Everyday use
 
-- **Item list** sorted by expiry, grouped into *Expired*, *Expiring soon* and *Fresh*, with
-  search (ignores case and accents), category, location and group filters, and several sort
-  orders.
-- **Swipe to finish**. Swipe right when an item is used up or left when it is thrown away.
-  Undo acts on the latest finish. Open **My items → History** to see earlier outcomes, restore
-  an item to stock, or add its quantity to the current shopping list. Search History by name,
-  brand, barcode, notes, category, location or group. Adding a product to shopping leaves its
-  outcome in History. Deleting an item in the editor has its own Undo prompt.
-- **Your own groups**: put items in groups you name, such as "Camping kit" or "Baby", whatever
-  their category. The list folds each group into one row with its emoji, how many items it holds
-  and which expires next; tap it to see them, in the list's sort order. Search finds items by their
-  group's name too.
-- **Select several items**: long-press an item, or a product's or group's row for all of its
-  items, then tap others to add them. Snooze their reminders, put them on the shopping list or
-  move them to a group together.
-- **Several of the same product**: give an item more expiry dates in the editor, for example one per
-  carton of a multipack. Each date is kept as an item of its own, and the list folds items with
-  the same name into one row showing the next to expire; tap it to see, edit or finish each one.
-- **Barcode scanning** with the camera. The details you enter are remembered per barcode, and
-  unknown products are looked up in [Open Food Facts](https://world.openfoodfacts.org) to fill in
-  the name, brand and photo.
-- **Opened items**: record when a package was opened and how long it keeps afterwards (e.g. "use
-  within 3 days"); the earlier of the two dates counts.
-- **Per item**: how many days before it expires an item counts as expiring soon, overriding the
-  setting for all items, and what it cost.
-- **Daily reminders** at a time you choose, summarizing expired and soon-to-expire items. Android
-  may deliver them late to save battery; turn on **Exact time** to get them on time with an alarm.
-  Since Android 12 this needs permission to set alarms; the app opens that system setting when you
-  turn it on.
-  - Act on the reminder from the notification: snooze everything in it for a week (or, as an
-    advanced option, only what has expired), or mark each of the first few expired items used up
-    or thrown away, or snooze it. Tapping an individual reminder opens these actions in a
-    bottom sheet. Choose **Edit item** there to change the item’s details.
-  - **Reminder health**: Settings, and a banner above the list, point out what keeps reminders from
-    arriving (notifications or alarms not allowed, restricted battery use such as One UI's sleeping
-    apps) and reminders that stopped coming, with a way to fix it.
-- **Snooze reminders** about items you know about, such as honey past its date: for a week, a
-  month, until a date or until you turn them back on. Snoozed items stay in the list, marked with
-  when their reminders start again, but the daily reminder leaves them out.
-- **Shopping lists**: keep several, such as groceries and pharmacy, and add to them by typing
-  ("2 l milk", "eggs x12", "butter (unsalted)"), from suggestions of what you buy often, or by
-  scanning a barcode. Products you've bought before go to the same category with their usual name.
-  - The list is grouped by aisle (the item's category), in the order of the aisles in your shop.
-    Tap an item to put it in the cart, swipe it away to remove it, and long-press it to change its
-    name, amount, category or note.
-  - **Buy again**: what expired, ran out or was thrown away in the last two weeks is suggested for
-    the list until you add or dismiss it. Put expired items on the list from the item list, with
-    one tap for all of them, or from the editor.
-  - **Put away** what you bought: the items in the cart become tracked items, with expiry dates
-    guessed from how long the product kept last time. If a selected item needs a date, **Put away**
-    scrolls to it. Items changed or removed since you opened the cart are skipped so you can review them.
-  - Share a list as text, add items from text pasted or shared from another app, keep the screen on
-    while shopping, and open the list from a launcher shortcut.
-- **Insights**: how much you used up versus threw away, a monthly trend and the most wasted
-  categories. With prices entered, also the value used up in time and the money wasted.
-- **Home-screen widget** listing what expires next, with buttons to mark an item used up or thrown
-  away. Tap the filter under the title to switch between all items, those needing attention and
-  each of your groups; each widget keeps its own choice.
-- **Backup and restore** to a JSON file through the system file picker, and **automatic backups**
-  every week to a folder you choose, keeping the last five.
-- **Diagnostics**: an opt-in log of what the app does, to export when reporting an issue.
-- **Advanced options** in Settings: what counts as the same product in the list (same name, same
-  name and brand, or no grouping) and whether a product's items stay in one group across
-  statuses; whether daily reminders include expired items, and whether their Snooze all button
-  also snoozes items about to expire; and whether unknown barcodes are looked up online, so they
-  can stay on the device.
-- Customizable **categories, storage locations and groups**, made in Settings or right from the
-  editor. The editor lists them alphabetically and offers recently used categories beside the field.
-- Light/dark theme, dynamic color, launcher shortcuts and an adaptive layout (navigation rail on
-  tablets and foldables).
+- **Find an item.** Inventory groups products by expiry. Search ignores case and accents.
+  Filter by status, category, location or custom group. Tap a group to expand it. Long-press
+  a row to select items for snoozing, grouping or shopping.
+- **Add stock.** Scan a barcode or enter the details by hand. Additional expiry dates create
+  separate packages. For an opened package the earlier of the printed expiry and its opened
+  shelf life wins. Set a price and a reminder lead time per item if needed.
+- **Finish and restock.** Swipe right for **Used up** or left for **Thrown away**.
+  Undo reverses the latest finish. In **My items → History**, search by name, brand, barcode,
+  notes or labels. Restore a finished item or add it to shopping while keeping the outcome.
+  **Insights** summarizes usage, waste and costs over time.
+- **Act on reminders.** Tap an individual notification for quick actions, including **Edit item**.
+  Snooze an item for a week, a month, until a date or indefinitely. The home-screen widget can
+  filter by group or urgency and lets you finish items directly. Each widget has its own filter.
+- **Check delivery.** Settings shows blocked notifications and battery or alarm restrictions.
+  Android can delay background work. For **Exact time**, grant alarm access when prompted.
+  Advanced options control which items appear in reminders, how **Snooze all** behaves and
+  how inventory groups products.
+
+## Shopping
+
+Create lists for different shops. Type “2 l milk” or “eggs x12”, scan a barcode, paste text
+or share a list from another app. **Buy again** suggests recent purchases to restock. Arrange
+aisles by category, tap items to put them in the cart and long-press to edit quantities or notes.
+
+**Put away** suggests expiry dates from previous purchases. Confirm each date and location
+before saving. Purchases that changed or left the cart while the form was open stay out of
+that save. Check the cart again for any remaining items.
+
+## Data and privacy
+
+Inventory and shopping data live on the device. The scanner reads barcodes locally. If a
+barcode has no saved match, online lookup sends it to [Open Food Facts](https://world.openfoodfacts.org).
+Turn off online lookup in **Settings → Advanced options** to skip those requests. Previously
+saved photos can still load over HTTPS from the catalog’s image servers. A blocked or missing
+photo leaves the item usable.
+
+[Backups](#backup-file-format) contain personal data in plain JSON. Choose a private folder,
+especially with a cloud storage provider. Review [diagnostics](#diagnostics) before sharing them.
 
 ## Build flavors
 
 | Flavor | Barcode scanner | Notes |
 |--------|-----------------|-------|
 | `play` | Google ML Kit (bundled on-device model) | For Google Play |
-| `foss` | ZXing | No proprietary Google libraries; suitable for F-Droid |
+| `foss` | ZXing | Open-source scanner without ML Kit |
 
-Both flavors share one scanner UI behind a `BarcodeAnalyzerFactory` interface; each flavor
+Both flavors share one scanner UI behind a `BarcodeAnalyzerFactory` interface. Each flavor
 contributes its implementation through Hilt.
 
 ## Architecture
 
-The app follows a layered, multi-module architecture with unidirectional data flow:
-
-```
-        app ──────────────► feature:* ──────────────► core:ui, core:designsystem, core:navigation
-         │                     │
-         │                     ▼
-         └──────────────► core:domain  (use cases + repository interfaces, pure Kotlin)
-                               ▲
-                               │ implements
-                          core:data ──► core:database (Room)
-                                    ──► core:datastore (DataStore)
-                                    ──► core:network (Retrofit, pure Kotlin)
-```
-
-- **UI layer**: Compose screens observe immutable UI state exposed by Hilt ViewModels.
-- **Domain layer** (`core:domain`): pure Kotlin use cases holding the business rules: expiry
-  status, filtering and sorting, validation, insights, shopping lists and the backup format. It
-  defines repository interfaces but doesn't depend on Android.
-- **Data layer** (`core:data`): implements the repository interfaces with Room, DataStore, the Open
-  Food Facts API and the Storage Access Framework.
+Compose screens collect state from Hilt ViewModels. Use cases in `core:domain` apply business
+rules and depend on repository interfaces. The app binds those interfaces to Android storage,
+network and scheduling implementations. The [contributor guide](CONTRIBUTING.md) pairs each
+workflow with its source and tests.
 
 | Module | Contents |
 |--------|----------|
@@ -159,24 +111,12 @@ The app follows a layered, multi-module architecture with unidirectional data fl
    quantity, unit and other saved details into the current list. A Room transaction covers matching
    the shopping row, merging quantities and recording purchase history. The inventory row keeps its outcome.
 
-## Tech stack
-
-- Kotlin 2.4, coroutines and Flow
-- Jetpack Compose with Material 3 and adaptive navigation
-- Navigation 3
-- Hilt for dependency injection, KSP for annotation processing
-- Room, DataStore, WorkManager, Glance, CameraX
-- Retrofit, OkHttp and kotlinx.serialization; Coil for images
-- Google ML Kit (`play`) and ZXing (`foss`) for barcodes
-- Gradle version catalog, convention plugins, configuration cache
-- Spotless and ktlint for formatting, Android Lint
-- JUnit, kotlinx-coroutines-test, Turbine, Robolectric and MockWebServer for tests
-
 ## Building
 
-1. Install JDK 21 and Android SDK Platform 37 (Android 17, API 37.0). In Android Studio, install
-   the platform from **SDK Manager** and select JDK 21 as the **Gradle JDK**. For a terminal
-   build, set `JAVA_HOME` to JDK 21 and `ANDROID_HOME` to your SDK directory.
+1. Install JDK 21 and Android SDK Platform **37.2** (`platforms;android-37.2`). Select JDK 21
+   as the Gradle JDK in Android Studio or set `JAVA_HOME` and `ANDROID_HOME` in a terminal.
+   The [version catalog](gradle/libs.versions.toml) pins dependencies and the
+   [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties) pins the build tool.
 2. Clone the fork and build the FOSS debug app with the checked-in Gradle wrapper. On Windows
    use `gradlew.bat` in place of `./gradlew`.
 
@@ -205,29 +145,28 @@ See the [release instructions](RELEASING.md) and [changelog](CHANGELOG.md).
 ./gradlew :app:lintPlayDebug :app:lintFossDebug
 ```
 
-Domain, network and navigation logic has plain JVM unit tests. Room DAOs and repositories are
-tested against an in-memory database with Robolectric, and ViewModels are tested with fakes from
-`core:testing`. Key screens, such as the item list and the editor, also have Compose UI tests
-that run on Robolectric. Pull requests with code changes run formatting checks, unit tests,
-lint and both release builds. The workflow also checks pushes to selected branches and can skip
-commits that have already passed. [CI workflow](.github/workflows/ci.yml)
+JVM tests cover shared rules. Robolectric runs the Android tests, including Room migrations
+and Compose interactions. Its SDK setting is shared in [test resources](build-logic/test-resources).
+Use the [integration checklist](CONTRIBUTING.md#stabilization-checklist) before publishing.
+[CI](.github/workflows/ci.yml) also checks the committed schemas and both minified release APKs.
+It runs for code changes in pull requests and on `main`, or by manual dispatch. A tested commit
+fast-forwarded to `main` can skip the build.
 
 ## Backup file format
 
-Backups are versioned JSON (`"format": "expirywatch-backup"`, `"version": 2`) with categories,
-locations, groups, items, remembered products and the shopping lists: their items, the products added to
-them before and the order of the aisles. The format has its own DTOs, separate from the domain
-models, so internal refactors can't silently change it. Importing validates the whole file before
-replacing any data, and drops values the editor would reject, such as a negative quantity. Version 1
-files, from before shopping lists, still import; they keep the shopping lists on the device, moved
-to the restored categories and locations of the same name. Fields added since, such as groups,
-reminder snoozes, prices and per-item reminder lead times, are optional, so older files read as not
-having them. A file containing only a format and version is rejected. An intentionally empty
-export includes an empty `items` array. If saving the shopping aisle order fails after a restore,
-the restored inventory stays in place. Open **Shopping → Arrange aisles** to set the order again.
+Export or restore through the Android file picker. A restore **replaces inventory**.
+Save a fresh copy before importing. Version 2 files use `"format": "expirywatch-backup"`
+and include labels, remembered products, inventory and shopping information. An empty
+inventory has an explicit `"items": []`. A missing inventory section in a v2 file is rejected.
+Version 1 files keep existing shopping lists and reconnect categories and locations by name.
 
-Automatic backups use the same format, in files named
-`expirywatch-auto-backup-YYYY-MM-DD.json`.
+Room restores data in one transaction. If saving the aisle order separately fails,
+open **Shopping → Arrange aisles** to set it again. Other restored data stays in place.
+
+Automatic backups run weekly in the folder you choose. The first copy on a date is
+`expirywatch-auto-backup-YYYY-MM-DD.json`. Same-day retries use a numbered suffix.
+After a successful write the app keeps five automatic copies. Reserve these names for
+the app and keep manual exports under different names.
 
 ## Diagnostics
 
