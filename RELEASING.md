@@ -15,10 +15,10 @@ keyAlias=…
 keyPassword=…
 ```
 
-Without it, release builds are signed with the debug key.
+Local builds without this file and ordinary CI builds use a debug key. Use these builds only
+for testing. A published update must use the same signing certificate as the previous release.
 
-To sign the release APKs built by CI and the release workflow, add these repository secrets
-(Settings → Secrets and variables → Actions):
+The Release workflow uses these repository secrets under **Settings → Secrets and variables → Actions**.
 
 | Secret | Value |
 |--------|-------|
@@ -29,11 +29,11 @@ To sign the release APKs built by CI and the release workflow, add these reposit
 
 ## Publishing a release
 
-First move the changes under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) to a section for the
-new version, with the date.
+Run the tests and lint on both variants before tagging. Update the [changelog](CHANGELOG.md)
+with the version, date and user-visible changes. Keep older notes on GitHub Releases.
 
 The release workflow publishes a [GitHub release](https://github.com/abhi-k9/ExpiryWatch/releases)
-with signed APKs of both flavors and their SHA-256 checksums. Start it either way:
+with signed APKs of both flavors and their SHA-256 checksums. Choose one of these two methods.
 
 - In the Actions tab, open **Release**, choose **Run workflow** and enter the version, such as
   `1.2.0`. The workflow tags the branch's latest commit as `v1.2.0`.
@@ -42,3 +42,14 @@ with signed APKs of both flavors and their SHA-256 checksums. Start it either wa
 The version sets the app's version name (`1.2.0`) and version code (`10200`), so each part must be
 between 0 and 99. Local builds are version `1.0.0` unless you pass
 `-Pexpirywatch.versionName=1.2.0`. The workflow refuses to publish without the signing secrets.
+
+The release job decodes its key into a temporary file for the duration of the build. Passwords
+come from the step environment. Keep the Gradle configuration cache disabled for this job.
+
+## Verify an update
+
+Download the two APKs and `SHA256SUMS.txt` from the published release into one folder.
+Run `sha256sum -c SHA256SUMS.txt`. For each APK, use Android SDK Build Tools to check
+`apksigner verify --print-certs FILE.apk` against the previous release’s certificate and
+`aapt2 dump badging FILE.apk` against the intended application ID and version.
+Keep both R8 mappings available for [local crash diagnosis](README.md#diagnostics).

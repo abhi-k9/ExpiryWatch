@@ -231,23 +231,19 @@ Automatic backups use the same format, in files named
 
 ## Diagnostics
 
-To investigate an issue, turn on **Record diagnostics** in Settings, reproduce the issue, then
-**Export log** to a file and attach it to the report. Debug builds record by default.
+Release builds record diagnostics only when enabled. In Settings, turn on **Record diagnostics**,
+reproduce the problem, then stop recording. **Export log** saves a local report. Review it and
+share only the relevant lines. **Clear log** removes the recorded events from the device.
 
-The log records what the app does and why: reminder scheduling and checks, notifications shown or
-blocked, barcode lookups, backups, item changes, the camera, process starts and crashes. The export
-starts with a snapshot of the app and device: versions, notification, alarm and battery settings,
-scheduled reminders, recent process exits and how much data is stored.
+The report includes versions, permissions, reminder schedules, process exits, counts, internal
+record IDs and stack frames. Scans record outcomes without barcode values. Exception messages,
+backup paths and dismissed product names are excluded. Recording uses two rotating files in
+private storage outside backups. Upgrading retires logs written in the older format.
 
-Release builds are obfuscated by R8, so crash stack traces in the log name classes like `pp2`. To
-read one, run the **Retrace** workflow from the Actions tab with the app version and flavor shown at
-the top of the log, and paste the stack trace. Releases also include each flavor's R8 mapping file
-for use with the Android SDK's `retrace` tool.
-
-It only contains technical details. Items are identified by number, never by name, scanned codes
-other than product barcodes (such as QR codes) are recorded by length only, and the settings are
-reported without the automatic backup folder or the products whose suggestions were dismissed. The log is capped
-at about 512 KB, isn't included in backups, and never leaves the device unless you export it.
+To read an obfuscated crash locally, download the matching version and flavor’s
+`*-mapping.txt` from [Releases](https://github.com/abhi-k9/ExpiryWatch/releases).
+Save the frames to a local file and run the Android SDK command-line tool
+`retrace mapping.txt stacktrace.txt`. Keep raw reports and traces out of GitHub Actions and public issues.
 
 ## Credits
 

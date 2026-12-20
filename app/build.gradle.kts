@@ -6,9 +6,24 @@ plugins {
     alias(libs.plugins.expirywatch.hilt)
 }
 
-// Release signing reads keystore.properties (not checked in) when present; see RELEASING.md.
-val keystoreProperties = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
-    Properties().apply { file.inputStream().use(::load) }
+// Release automation supplies a temporary keystore and step-scoped credentials. It must
+// fail closed if a secret is missing. Local builds can still use the ignored properties file.
+val signingStore = providers.gradleProperty("expirywatch.signingStore").orNull
+val keystoreProperties = if (signingStore != null) {
+    val password = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").get()
+    val alias = providers.environmentVariable("RELEASE_KEY_ALIAS").get()
+    val keyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull.orEmpty().ifEmpty { password }
+    require(password.isNotEmpty() && alias.isNotBlank()) { "Missing release signing credentials" }
+    Properties().apply {
+        setProperty("storeFile", signingStore)
+        setProperty("storePassword", password)
+        setProperty("keyAlias", alias)
+        setProperty("keyPassword", keyPassword)
+    }
+} else {
+    rootProject.file("keystore.properties").takeIf { it.isFile }?.let { file ->
+        Properties().apply { file.inputStream().use { load(it) } }
+    }
 }
 
 // The release workflow passes the version from the git tag, e.g. -Pexpirywatch.versionName=1.2.3.

@@ -21,7 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Read the version
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -42,24 +44,28 @@ jobs:
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup
-      - name: Set up release signing
-        uses: ./.github/actions/release-signing
-        with:
-          keystore-base64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          keystore-password: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          key-alias: ${{ secrets.RELEASE_KEY_ALIAS }}
-          key-password: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          # Never publish a release signed with the debug key.
-          required: true
       - name: Build signed release APKs
-        run: ./gradlew assemblePlayRelease assembleFossRelease "-Pexpirywatch.versionName=$VERSION"
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/expirywatch.XXXXXXXX")
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "${KEYSTORE_BASE64:?Missing release keystore}" | base64 --decode > "$keystore"
+          unset KEYSTORE_BASE64
+          # Keep credentials out of the repository, Gradle configuration cache and later steps.
+          ./gradlew --no-daemon --no-configuration-cache assemblePlayRelease assembleFossRelease \
+            "-Pexpirywatch.versionName=$VERSION" "-Pexpirywatch.signingStore=$keystore"
       - name: Collect the APKs, their R8 mappings and checksums
         run: |
           mkdir dist
           for flavor in play foss; do
             cp app/build/outputs/apk/"$flavor"/release/*.apk "dist/ExpiryWatch-$VERSION-$flavor.apk"
-            # Needed to read stack traces from this release; see the Retrace workflow. Where R8 writes
-            # it depends on the Android Gradle plugin version.
+            # R8 mapping locations vary by Android Gradle plugin version.
             mapping=$(find app/build -name mapping.txt -path "*${flavor}Release*" | sort | head -1)
             cp "$mapping" "dist/ExpiryWatch-$VERSION-$flavor-mapping.txt"
           done

@@ -8,6 +8,14 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+*.p12
+*.pem
+*.key
+.env
+.env.*
+expirywatch-backup-*.json
+expirywatch-auto-backup-*.json
+expirywatch-diagnostics-*.txt
 
 # IDE
 .idea/
