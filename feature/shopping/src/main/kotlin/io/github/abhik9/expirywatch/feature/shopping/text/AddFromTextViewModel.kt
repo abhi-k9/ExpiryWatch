@@ -19,6 +19,7 @@ import io.github.abhik9.expirywatch.core.domain.shopping.ShoppingEntry
 import io.github.abhik9.expirywatch.core.domain.shopping.ShoppingListSummary
 import io.github.abhik9.expirywatch.core.domain.shopping.ShoppingListText
 import io.github.abhik9.expirywatch.core.model.Category
+import java.io.IOException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +52,9 @@ class AddFromTextViewModel @AssistedInject constructor(
     var listId by mutableStateOf<Long?>(null)
         private set
 
+    var addFailed by mutableStateOf(false)
+        private set
+
     var isAdding by mutableStateOf(false)
         private set
 
@@ -81,6 +85,7 @@ class AddFromTextViewModel @AssistedInject constructor(
 
     fun onListChange(id: Long) {
         listId = id
+        addFailed = false
     }
 
     /** Adds everything in the text to the chosen list, which opens next. */
@@ -91,9 +96,23 @@ class AddFromTextViewModel @AssistedInject constructor(
         val toAdd = ShoppingListText.parse(text, categories.value)
         if (toAdd.isEmpty() || isAdding) return
         isAdding = true
+        addFailed = false
         viewModelScope.launch {
-            toAdd.forEach { addToShoppingList(target, it) }
-            settingsRepository.setShoppingListId(target)
+            val added = try {
+                addToShoppingList.addAllIfListExists(target, toAdd)
+            } catch (_: IOException) {
+                null
+            }
+            if (added == null) {
+                addFailed = true
+                isAdding = false
+                return@launch
+            }
+            try {
+                settingsRepository.setShoppingListId(target)
+            } catch (_: IOException) {
+                // Room committed the products. Retrying here would double their quantities.
+            }
             _events.send(AddFromTextEvent.Added)
         }
     }

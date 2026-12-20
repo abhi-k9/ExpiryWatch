@@ -69,6 +69,28 @@ class AddFromTextViewModelTest {
     }
 
     @Test
+    fun aRemovedListLeavesTheTextForRetryAndDuplicateLinesMergeOnce() = runTest {
+        val removed = shopping.createList("Old", TestTime.now)
+        val target = shopping.createList("New", TestTime.now)
+        val model = viewModel("2 eggs\n3 Eggs")
+        model.onListChange(removed)
+        shopping.deleteList(removed)
+        model.add()
+        assertEquals(true, model.addFailed)
+        assertEquals(false, model.isAdding)
+        assertEquals("2 eggs\n3 Eggs", model.text)
+        assertEquals(emptyList(), shopping.currentItems)
+
+        model.onListChange(target)
+        model.events.test {
+            model.add()
+            assertEquals(AddFromTextEvent.Added, awaitItem())
+        }
+        assertEquals(5.0, shopping.currentItems.single().quantity)
+        assertEquals(target, shopping.currentItems.single().listId)
+    }
+
+    @Test
     fun hasNothingToAddFromBlankText() = runTest {
         val viewModel = viewModel("")
         backgroundScope.launch { viewModel.entries.collect {} }

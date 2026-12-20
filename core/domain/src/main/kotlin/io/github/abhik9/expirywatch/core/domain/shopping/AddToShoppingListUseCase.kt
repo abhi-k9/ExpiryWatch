@@ -35,33 +35,53 @@ class AddToShoppingListUseCase @Inject constructor(
     private val clock: Clock,
 ) {
     suspend operator fun invoke(listId: Long, entry: ShoppingEntry): AddToShoppingListResult =
-        shoppingRepository.withItemTransaction { add(listId, entry) }
+        shoppingRepository.withItemTransaction { addEntries(listId, listOf(entry)).single() }
 
-    /** A scan can finish after its list was deleted. Check the destination inside the same transaction as the add. */
     suspend fun addIfListExists(listId: Long, entry: ShoppingEntry): AddToShoppingListResult? =
+        addAllIfListExists(listId, listOf(entry))?.single()
+
+    /**
+     * A scan or shared list can outlive its destination. Check under the write lock, then commit
+     * every line and its history together. A failed import can safely retry the original text.
+     */
+    suspend fun addAllIfListExists(listId: Long, entries: List<ShoppingEntry>): List<AddToShoppingListResult>? =
         shoppingRepository.withItemTransaction {
-            if (shoppingRepository.getLists().any { it.id == listId }) add(listId, entry) else null
+            if (shoppingRepository.getLists().none { it.id == listId }) null else addEntries(listId, entries)
         }
 
-    /** Called inside a transaction so concurrent additions see each other's quantity and history updates. */
-    private suspend fun add(listId: Long, entry: ShoppingEntry): AddToShoppingListResult {
+    private suspend fun addEntries(listId: Long, entries: List<ShoppingEntry>): List<AddToShoppingListResult> {
+        val existing = mutableMapOf<String, ShoppingItem>()
+        for (item in shoppingRepository.getItems(listId)) {
+            // Prefer a row that is still on the list over a matching row already in the cart.
+            val key = productKey(item.name)
+            val previous = existing[key]
+            if (previous == null || (previous.isChecked && !item.isChecked)) existing[key] = item
+        }
+        var knownProducts: Map<String, KnownProduct>? = null
+        return entries.map { entry ->
+            val key = productKey(entry.name.trim())
+            val current = existing[key]
+            if (current == null && knownProducts == null) {
+                knownProducts = observeKnownProducts().first().associateBy { it.key }
+            }
+            val added = add(listId, entry, current, knownProducts?.get(key))
+            // Repeated lines merge into the row we just persisted, including its generated ID.
+            existing[key] = added.item
+            added
+        }
+    }
+
+    private suspend fun add(
+        listId: Long,
+        entry: ShoppingEntry,
+        current: ShoppingItem?,
+        known: KnownProduct?,
+    ): AddToShoppingListResult {
         val name = entry.name.trim()
         require(name.isNotEmpty()) { "Can't add an item without a name" }
         val now = Instant.now(clock)
-        val key = productKey(name)
-        val sameProduct = shoppingRepository.getItems(listId).filter { productKey(it.name) == key }
-        val toBuy = sameProduct.firstOrNull { !it.isChecked }
-        val inCart = sameProduct.firstOrNull { it.isChecked }
-
         val result = when {
-            toBuy != null -> AddToShoppingListResult.AlreadyOnList(toBuy.plus(entry).withDetailsFrom(entry))
-
-            inCart != null -> AddToShoppingListResult.BackOnList(
-                inCart.copy(checkedAt = null, quantity = entry.quantity, unit = entry.unit).withDetailsFrom(entry),
-            )
-
-            else -> {
-                val known = observeKnownProducts().first().firstOrNull { it.key == key }
+            current == null -> {
                 AddToShoppingListResult.Added(
                     ShoppingItem(
                         listId = listId,
@@ -77,6 +97,12 @@ class AddToShoppingListUseCase @Inject constructor(
                     ),
                 )
             }
+
+            current.isChecked -> AddToShoppingListResult.BackOnList(
+                current.copy(checkedAt = null, quantity = entry.quantity, unit = entry.unit).withDetailsFrom(entry),
+            )
+
+            else -> AddToShoppingListResult.AlreadyOnList(current.plus(entry).withDetailsFrom(entry))
         }
         val id = shoppingRepository.upsertItem(result.item)
         shoppingRepository.rememberAdded(result.item.name, result.item.category, now)

@@ -57,6 +57,7 @@ internal fun AddFromTextRoute(
         entries = entries,
         lists = lists,
         listId = viewModel.listId,
+        addFailed = viewModel.addFailed,
         isAdding = viewModel.isAdding,
         onTextChange = viewModel::onTextChange,
         onListChange = viewModel::onListChange,
@@ -73,6 +74,7 @@ internal fun AddFromTextScreen(
     entries: List<ShoppingEntry>,
     lists: List<ShoppingListSummary>,
     listId: Long?,
+    addFailed: Boolean,
     isAdding: Boolean,
     onTextChange: (String) -> Unit,
     onListChange: (Long) -> Unit,
@@ -119,6 +121,12 @@ internal fun AddFromTextScreen(
                 onSelect = { id -> id?.let(onListChange) },
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (addFailed) {
+                Text(
+                    text = stringResource(R.string.feature_shopping_add_text_failed),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             OutlinedTextField(
                 value = text,
                 onValueChange = onTextChange,

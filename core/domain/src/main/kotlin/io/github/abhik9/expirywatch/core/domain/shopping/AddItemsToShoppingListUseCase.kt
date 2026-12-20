@@ -22,10 +22,11 @@ class AddItemsToShoppingListUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(items: List<Item>): AddedToShoppingList {
         val list = getShoppingList()
-        val names = items
+        val entries = items
             .filter { productKey(it.name).isNotEmpty() }
             .distinctBy { productKey(it.name) }
-            .map { item -> addToShoppingList(list.id, item.toShoppingEntry()).item.name }
+            .map { it.toShoppingEntry() }
+        val names = addToShoppingList.addAllIfListExists(list.id, entries).orEmpty().map { it.item.name }
         return AddedToShoppingList(list, names)
     }
 }

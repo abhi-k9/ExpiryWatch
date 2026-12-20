@@ -171,6 +171,27 @@ class RoomRepositoriesTest {
     }
 
     @Test
+    fun failedShoppingBatchLeavesNeitherRowsNorHistory() = runTest {
+        val db = newDatabase()
+        val shopping = RoomShoppingRepository(db, EventLog.NONE)
+        val items = RoomItemRepository(db, EventLog.NONE)
+        val list = shopping.createList("Groceries", TestTime.now)
+        val add = AddToShoppingListUseCase(
+            shopping,
+            ObserveKnownProductsUseCase(shopping, items, TestTime.clock),
+            TestTime.clock,
+        )
+        val rice = ShoppingEntry(name = "Rice")
+        val stale = ShoppingEntry(name = "Milk", category = TestData.dairy)
+        assertFailsWith<IOException> { add.addAllIfListExists(list, listOf(rice, stale)) }
+        assertTrue(shopping.getItems(list).isEmpty())
+        assertNull(shopping.findInHistory("Rice"))
+        add.addAllIfListExists(list, listOf(rice, rice))
+        assertEquals(2.0, shopping.getItems(list).single().quantity)
+        assertEquals(2, shopping.findInHistory("Rice")?.timesAdded)
+    }
+
+    @Test
     fun failedPutAwayRollsBackInventoryAndBarcodeHistoryAndCanBeRetried() = runTest {
         val db = newDatabase()
         val items = RoomItemRepository(db, EventLog.NONE)
