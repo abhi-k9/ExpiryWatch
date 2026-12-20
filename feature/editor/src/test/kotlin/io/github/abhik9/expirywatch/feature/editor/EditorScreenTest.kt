@@ -143,6 +143,23 @@ class EditorScreenTest {
     }
 
     @Test
+    fun identicalDisplayLabelsSelectOnlyTheMatchingId() {
+        var selected: Long? = null
+        composeRule.setContent {
+            io.github.abhik9.expirywatch.core.ui.PickerField(
+                label = "Category",
+                selectedId = 2L,
+                noneText = null,
+                options = listOf(1L to "Dairy", 2L to "Dairy"),
+                onSelect = { selected = it },
+            )
+        }
+        composeRule.onNodeWithContentDescription("Category").performClick()
+        composeRule.onNode(hasText("Dairy") and isNotSelected()).performClick()
+        composeRule.runOnIdle { assertEquals(1L, selected) }
+    }
+
+    @Test
     fun editsAnItemAndCloses() {
         runBlocking { fixture.items.upsert(TestData.item(id = 5, name = "Milk", expiresInDays = 4)) }
         val viewModel = fixture.viewModel(EditorNavKey(itemId = 5))
