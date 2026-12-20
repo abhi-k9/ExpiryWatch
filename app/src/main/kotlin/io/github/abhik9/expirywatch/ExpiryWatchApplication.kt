@@ -38,7 +38,11 @@ class ExpiryWatchApplication :
 
     /** Product images load through the app's OkHttp client, sharing its connection pool. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { okHttpClient })) }
+        .components {
+            // A catalog redirect must not bypass the image host check in ProductImage.
+            val images = okHttpClient.newBuilder().followRedirects(false).build()
+            add(OkHttpNetworkFetcherFactory(callFactory = { images }))
+        }
         .crossfade(true)
         .build()
 }

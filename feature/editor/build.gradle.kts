@@ -8,7 +8,6 @@ android {
 
 dependencies {
     implementation(projects.core.scanner)
-    implementation(libs.coil.compose)
 
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.robolectric)

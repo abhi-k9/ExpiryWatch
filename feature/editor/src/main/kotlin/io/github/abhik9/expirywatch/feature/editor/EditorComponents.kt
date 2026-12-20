@@ -35,12 +35,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import io.github.abhik9.expirywatch.core.ui.ProductImage
 import io.github.abhik9.expirywatch.core.model.ProductSource
 import io.github.abhik9.expirywatch.core.ui.DateField
 import io.github.abhik9.expirywatch.core.ui.PickDateDialog
@@ -60,16 +59,10 @@ internal fun ProductSection(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (form.imageUrl != null) {
-            AsyncImage(
-                model = form.imageUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-                contentScale = ContentScale.Crop,
-            )
-        }
+        ProductImage(
+            url = form.imageUrl,
+            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)),
+        )
         BarcodeField(
             barcode = form.barcode,
             onBarcodeChange = { barcode -> onFormChange { it.copy(barcode = barcode) } },

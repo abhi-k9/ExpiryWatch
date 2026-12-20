@@ -26,19 +26,7 @@ fun ItemThumbnail(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
 ) {
-    var imageFailed by remember(item.imageUrl) { mutableStateOf(false) }
-    val imageUrl = item.imageUrl
-    if (imageUrl != null && !imageFailed) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = null,
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape),
-            contentScale = ContentScale.Crop,
-            onError = { imageFailed = true },
-        )
-    } else {
+    ProductImage(item.imageUrl, modifier.size(size).clip(CircleShape)) {
         EmojiAvatar(
             emoji = item.category?.emoji ?: DEFAULT_EMOJI,
             modifier = modifier,
@@ -49,3 +37,28 @@ fun ItemThumbnail(
 }
 
 private const val DEFAULT_EMOJI = "📦"
+
+/**
+ * All thumbnails, including those restored from backups, go through this gate before Coil can
+ * interpret a string as a local path, content URI or network request. Keep the original data
+ * intact so older backups still round-trip. The image client also disables HTTP redirects.
+ */
+@Composable
+fun ProductImage(url: String?, modifier: Modifier = Modifier, fallback: @Composable () -> Unit = {}) {
+    var failed by remember(url) { mutableStateOf(false) }
+    if (url == null || failed || !isCatalogImage(url)) {
+        fallback()
+        return
+    }
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+        onError = { failed = true },
+    )
+}
+
+// The trailing slash fixes the whole authority, excluding user info, ports and lookalike hosts.
+internal fun isCatalogImage(url: String): Boolean =
+    url.startsWith("https://images.openfoodfacts.org/") || url.startsWith("https://static.openfoodfacts.org/")

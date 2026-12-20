@@ -39,6 +39,9 @@ internal object NetworkModule {
     @Provides
     @Singleton
     fun providesOkHttpClient(@UserAgent userAgent: String): OkHttpClient = OkHttpClient.Builder()
+        // Limit the entire request, including retries, and never downgrade an HTTPS connection.
+        .callTimeout(2 * TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .followSslRedirects(false)
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .addInterceptor { chain ->
