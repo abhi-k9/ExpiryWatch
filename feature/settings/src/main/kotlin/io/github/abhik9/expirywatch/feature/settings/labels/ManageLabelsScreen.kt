@@ -123,7 +123,6 @@ internal fun ManageLabelsScreen(
             ) {
                 items(labels, key = { it.id }) { label ->
                     ListItem(
-                        headlineContent = { Text(label.name) },
                         leadingContent = { EmojiAvatar(emoji = label.emoji, size = 40.dp) },
                         trailingContent = {
                             IconButton(onClick = { deleting = label }) {
@@ -141,7 +140,7 @@ internal fun ManageLabelsScreen(
                             .clickable(
                                 onClickLabel = stringResource(R.string.feature_settings_edit),
                             ) { editing = label },
-                    )
+                    ) { Text(label.name) }
                 }
             }
         }

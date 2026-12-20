@@ -55,6 +55,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -66,7 +67,6 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -293,7 +293,6 @@ private fun AppearanceSection(
 ) {
     SectionHeader(stringResource(R.string.feature_settings_section_appearance))
     ListItem(
-        headlineContent = { Text(stringResource(R.string.feature_settings_theme)) },
         leadingContent = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
         supportingContent = {
             SingleChoiceSegmentedButtonRow(
@@ -311,7 +310,7 @@ private fun AppearanceSection(
                 }
             }
         },
-    )
+    ) { Text(stringResource(R.string.feature_settings_theme)) }
     if (supportsDynamicTheming()) {
         SwitchRow(
             icon = Icons.Outlined.Palette,
@@ -423,30 +422,33 @@ private fun RemindersSection(
     }
 
     // The slider moves freely while dragging; the setting is saved when the finger lifts.
-    var sliderDays by remember(settings.expiringSoonDays) { mutableFloatStateOf(settings.expiringSoonDays.toFloat()) }
-    val range = UserSettings.EXPIRING_SOON_DAYS_RANGE
+    val slider = remember(settings.expiringSoonDays) {
+        val range = UserSettings.EXPIRING_SOON_DAYS_RANGE
+        SliderState(
+            value = settings.expiringSoonDays.toFloat(),
+            steps = range.last - range.first - 1,
+            trackRange = range.first.toFloat()..range.last.toFloat(),
+        )
+    }
     ListItem(
-        headlineContent = { Text(stringResource(R.string.feature_settings_expiring_soon)) },
         leadingContent = { Icon(Icons.Outlined.Timelapse, contentDescription = null) },
         supportingContent = {
             Column {
                 Text(
                     pluralStringResource(
                         R.plurals.feature_settings_expiring_soon_summary,
-                        sliderDays.roundToInt(),
-                        sliderDays.roundToInt(),
+                        slider.value.roundToInt(),
+                        slider.value.roundToInt(),
                     ),
                 )
                 Slider(
-                    value = sliderDays,
-                    onValueChange = { sliderDays = it },
-                    onValueChangeFinished = { onExpiringSoonDaysChange(sliderDays.roundToInt()) },
-                    valueRange = range.first.toFloat()..range.last.toFloat(),
-                    steps = range.last - range.first - 1,
+                    state = slider,
+                    onValueChange = { slider.value = it },
+                    onValueChangeFinished = { onExpiringSoonDaysChange(slider.value.roundToInt()) },
                 )
             }
         },
-    )
+    ) { Text(stringResource(R.string.feature_settings_expiring_soon)) }
 
     if (showTimePicker) {
         val state = rememberTimePickerState(
@@ -629,7 +631,6 @@ internal fun SettingsRow(
 ) {
     val alpha = if (enabled) 1f else DISABLED_ALPHA
     ListItem(
-        headlineContent = { Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)) },
         supportingContent = if (subtitle != null) {
             { Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)) }
         } else {
@@ -641,7 +642,7 @@ internal fun SettingsRow(
         } else {
             Modifier
         },
-    )
+    ) { Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)) }
 }
 
 @Composable
@@ -655,12 +656,11 @@ internal fun SwitchRow(
 ) {
     val alpha = if (enabled) 1f else DISABLED_ALPHA
     ListItem(
-        headlineContent = { Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)) },
         supportingContent = { Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)) },
         leadingContent = { Icon(icon, contentDescription = null) },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         modifier = Modifier.toggleableRow(checked, onCheckedChange, enabled),
-    )
+    ) { Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)) }
 }
 
 /** The folder's path as the file manager shows it, e.g. "Documents/Backups", from its tree URI. */

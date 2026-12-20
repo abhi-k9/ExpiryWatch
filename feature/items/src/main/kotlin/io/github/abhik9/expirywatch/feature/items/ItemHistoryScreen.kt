@@ -111,7 +111,6 @@ internal fun ItemHistoryScreen(
                     // same brand information as the visible label for screen reader users.
                     val label = listOfNotNull(item.name, item.brand?.takeIf { it.isNotBlank() }).joinToString(" · ")
                     ListItem(
-                        headlineContent = { Text(label) },
                         supportingContent = {
                             Text(
                                 listOfNotNull(
@@ -139,7 +138,7 @@ internal fun ItemHistoryScreen(
                                 }
                             }
                         },
-                    )
+                    ) { Text(label) }
                 }
             }
         }

@@ -20,9 +20,11 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import io.github.abhik9.expirywatch.core.model.QuantityUnit
 
 /**
  * A read-only field that opens a bounded, scrollable picker near the bottom of the screen.
@@ -91,7 +94,7 @@ fun PickerField(
         )
         ModalBottomSheet(
             onDismissRequest = { expanded = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            sheetState = rememberExpandedSheetState(),
         ) {
             Column(Modifier.heightIn(max = LocalWindowInfo.current.containerDpSize.height * 0.65f)) {
                 Text(
@@ -136,10 +139,36 @@ fun PickerField(
 @Composable
 private fun PickerOption(text: String, isSelected: Boolean, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(text) },
         trailingContent = { if (isSelected) Icon(Icons.Filled.Check, contentDescription = null) },
         modifier = Modifier
             .semantics { selected = isSelected }
             .clickable(role = Role.RadioButton, onClick = onClick),
+    ) { Text(text) }
+}
+
+/** Open action sheets directly at full height, including on compact screens. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberExpandedSheetState(): SheetState = rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+)
+
+/** Keep picker IDs local to this composition. Only the enum leaves the UI. */
+@Composable
+fun QuantityUnitPicker(
+    label: String,
+    selected: QuantityUnit,
+    onSelect: (QuantityUnit) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val options = QuantityUnit.entries.map { it.ordinal.toLong() to it.label() }
+    PickerField(
+        label = label,
+        selectedText = options[selected.ordinal].second,
+        noneText = null,
+        options = options,
+        onSelect = { id -> QuantityUnit.entries.firstOrNull { it.ordinal.toLong() == id }?.let(onSelect) },
+        modifier = modifier,
     )
 }

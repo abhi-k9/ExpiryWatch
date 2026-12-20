@@ -15,7 +15,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,6 +32,7 @@ import io.github.abhik9.expirywatch.core.notifications.R as NotificationResource
 import io.github.abhik9.expirywatch.core.ui.ItemThumbnail
 import io.github.abhik9.expirywatch.core.ui.formatMedium
 import io.github.abhik9.expirywatch.core.ui.formatQuantity
+import io.github.abhik9.expirywatch.core.ui.rememberExpandedSheetState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -51,7 +51,7 @@ internal fun ReminderItemSheet(
     val item = record?.item
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberExpandedSheetState(),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)

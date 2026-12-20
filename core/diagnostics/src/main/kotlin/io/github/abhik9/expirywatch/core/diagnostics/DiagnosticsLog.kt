@@ -97,8 +97,11 @@ class DiagnosticsLog internal constructor(
         val default = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             // Never let diagnostics get in the way of the regular crash handling.
-            runCatching { recordNow { "crash: ${error.diagnosticTrace()}" } }
-            default?.uncaughtException(thread, error)
+            try {
+                recordNow { "crash: ${error.diagnosticTrace()}" }
+            } finally {
+                default?.uncaughtException(thread, error)
+            }
         }
     }
 

@@ -70,12 +70,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.abhik9.expirywatch.core.designsystem.component.SectionHeader
 import io.github.abhik9.expirywatch.core.domain.usecase.LabelsByUse
 import io.github.abhik9.expirywatch.core.model.ItemStatus
-import io.github.abhik9.expirywatch.core.model.QuantityUnit
 import io.github.abhik9.expirywatch.core.scanner.BarcodeScannerDialog
 import io.github.abhik9.expirywatch.core.ui.DateField
 import io.github.abhik9.expirywatch.core.ui.LabelDialog
 import io.github.abhik9.expirywatch.core.ui.LabelEmojis
 import io.github.abhik9.expirywatch.core.ui.PickerField
+import io.github.abhik9.expirywatch.core.ui.QuantityUnitPicker
 import io.github.abhik9.expirywatch.core.ui.label
 import io.github.abhik9.expirywatch.core.ui.rememberFocusRestorer
 import io.github.abhik9.expirywatch.core.ui.restoreFocus
@@ -439,16 +439,10 @@ internal fun EditorScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 )
-                val unitLabels = QuantityUnit.entries.associateWith { it.label() }
-                PickerField(
+                QuantityUnitPicker(
                     label = stringResource(R.string.feature_editor_unit),
-                    selectedText = unitLabels.getValue(form.unit),
-                    noneText = null,
-                    options = QuantityUnit.entries.map { it.ordinal.toLong() to unitLabels.getValue(it) },
-                    onSelect = { ordinal ->
-                        val unit = QuantityUnit.entries[(ordinal ?: 0L).toInt()]
-                        onFormChange { it.copy(unit = unit) }
-                    },
+                    selected = form.unit,
+                    onSelect = { unit -> onFormChange { it.copy(unit = unit) } },
                     modifier = Modifier.weight(1f),
                 )
             }

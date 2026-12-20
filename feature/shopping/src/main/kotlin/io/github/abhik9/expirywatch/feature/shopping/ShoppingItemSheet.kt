@@ -22,7 +22,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,11 +38,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.abhik9.expirywatch.core.domain.usecase.ItemValidator
 import io.github.abhik9.expirywatch.core.model.Category
-import io.github.abhik9.expirywatch.core.model.QuantityUnit
 import io.github.abhik9.expirywatch.core.model.ShoppingItem
 import io.github.abhik9.expirywatch.core.ui.PickerField
+import io.github.abhik9.expirywatch.core.ui.QuantityUnitPicker
 import io.github.abhik9.expirywatch.core.ui.label
 import io.github.abhik9.expirywatch.core.ui.parseQuantity
+import io.github.abhik9.expirywatch.core.ui.rememberExpandedSheetState
 import io.github.abhik9.expirywatch.core.ui.toQuantityText
 import kotlinx.coroutines.launch
 
@@ -57,7 +57,7 @@ internal fun ShoppingItemSheet(
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberExpandedSheetState()
     val scope = rememberCoroutineScope()
     // Slides the sheet away before acting, rather than making it vanish, and acts only once.
     var acted by remember { mutableStateOf(false) }
@@ -108,13 +108,10 @@ internal fun ShoppingItemSheet(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
                 )
-                val unitLabels = QuantityUnit.entries.associateWith { it.label() }
-                PickerField(
+                QuantityUnitPicker(
                     label = stringResource(R.string.feature_shopping_unit),
-                    selectedText = unitLabels.getValue(unit),
-                    noneText = null,
-                    options = QuantityUnit.entries.map { it.ordinal.toLong() to unitLabels.getValue(it) },
-                    onSelect = { ordinal -> unit = QuantityUnit.entries[(ordinal ?: 0L).toInt()] },
+                    selected = unit,
+                    onSelect = { unit = it },
                     modifier = Modifier.weight(1f),
                 )
             }

@@ -88,10 +88,9 @@ internal fun AdvancedSettingsScreen(
         ) {
             SectionHeader(stringResource(R.string.feature_settings_section_item_list))
             ListItem(
-                headlineContent = { Text(stringResource(R.string.feature_settings_grouping)) },
                 supportingContent = { Text(stringResource(R.string.feature_settings_grouping_summary)) },
                 leadingContent = { Icon(Icons.Outlined.Layers, contentDescription = null) },
-            )
+            ) { Text(stringResource(R.string.feature_settings_grouping)) }
             Column(modifier = Modifier.selectableGroup()) {
                 ProductGrouping.entries.forEach { grouping ->
                     RadioRow(
@@ -142,11 +141,10 @@ internal fun AdvancedSettingsScreen(
 @Composable
 private fun RadioRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         leadingContent = { RadioButton(selected = selected, onClick = null) },
         modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-    )
+    ) { Text(title) }
 }
 
 private val ProductGrouping.title: Int

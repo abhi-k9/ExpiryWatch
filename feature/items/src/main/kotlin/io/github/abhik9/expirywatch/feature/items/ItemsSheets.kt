@@ -134,28 +134,25 @@ internal fun MoveToGroupDialog(
             LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
                 items(groups, key = { it.id }) { group ->
                     ListItem(
-                        headlineContent = { Text(group.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         modifier = Modifier.clickable { onPick(group) },
                         leadingContent = { EmojiAvatar(emoji = group.emoji, size = 36.dp) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
+                    ) { Text(group.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
                 item(key = "new") {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.feature_items_new_group_option)) },
                         modifier = Modifier.clickable(onClick = onNewGroup),
                         leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
+                    ) { Text(stringResource(R.string.feature_items_new_group_option)) }
                 }
                 if (canUngroup) {
                     item(key = "none") {
                         ListItem(
-                            headlineContent = { Text(stringResource(R.string.feature_items_remove_from_group)) },
                             modifier = Modifier.clickable { onPick(null) },
                             leadingContent = { Icon(Icons.Filled.Close, contentDescription = null) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        )
+                        ) { Text(stringResource(R.string.feature_items_remove_from_group)) }
                     }
                 }
             }
@@ -222,10 +219,9 @@ private fun SnoozeOption(
     supportingText: String? = null,
 ) {
     ListItem(
-        headlineContent = { Text(text) },
         modifier = Modifier.clickable(onClick = onClick),
         supportingContent = supportingText?.let { { Text(it) } },
         leadingContent = { Icon(icon, contentDescription = null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    ) { Text(text) }
 }
