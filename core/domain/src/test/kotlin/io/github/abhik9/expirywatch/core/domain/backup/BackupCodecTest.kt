@@ -117,8 +117,25 @@ class BackupCodecTest {
         assertNull(decoded.shopping)
         assertEquals(
             ShoppingBackup(),
-            BackupCodec.decode("""{"format": "expirywatch-backup", "version": 2, "shopping": {}}""").shopping,
+            BackupCodec.decode(
+                """{"format": "expirywatch-backup", "version": 2, "items": [], "shopping": {}}""",
+            ).shopping,
         )
+    }
+
+    @Test
+    fun rejectsPartialModernFilesAndValuesStorageCannotRepresent() {
+        val header = """"format":"expirywatch-backup","version":2"""
+        val item = """"id":1,"name":"Milk","expiryDate":"2026-03-12""""
+        for (section in listOf(
+            """"shopping":{}""",
+            """"items":null""",
+            """"items":[{$item,"openedDate":"+999999999-12-31"}]""",
+            """"items":[{$item,"createdAt":"+999999999-01-01T00:00:00Z"}]""",
+            """"items":[],"categories":[{"id":${Long.MAX_VALUE},"name":"Dairy"}]""",
+        )) {
+            assertFailsWith<BackupFormatException>(section) { BackupCodec.decode("{$header,$section}") }
+        }
     }
 
     @Test
@@ -155,8 +172,8 @@ class BackupCodecTest {
                "categories": [{"id": 4, "name": "Dairy"}, {"id": 4, "name": "Meat"}]}""",
             """{"format": "expirywatch-backup", "version": 1,
                "items": [{"id": 0, "name": "Milk", "expiryDate": "2026-03-12"}]}""",
-            """{"format": "expirywatch-backup", "version": 2, "shopping": {"lists": [{"id": 0, "name": "Groceries"}]}}""",
-            """{"format": "expirywatch-backup", "version": 2,
+            """{"format": "expirywatch-backup", "version": 2, "items": [], "shopping": {"lists": [{"id": 0, "name": "Groceries"}]}}""",
+            """{"format": "expirywatch-backup", "version": 2, "items": [],
                "shopping": {"lists": [{"id": 1, "name": "Groceries"}],
                             "items": [{"id": 2, "listId": 1, "name": "Milk"}, {"id": 2, "listId": 1, "name": "Eggs"}]}}""",
         )
@@ -207,8 +224,8 @@ class BackupCodecTest {
     @Test
     fun rejectsShoppingListsAndItemsWithoutNames() {
         val invalid = listOf(
-            """{"format": "expirywatch-backup", "version": 2, "shopping": {"lists": [{"id": 1, "name": " "}]}}""",
-            """{"format": "expirywatch-backup", "version": 2,
+            """{"format": "expirywatch-backup", "version": 2, "items": [], "shopping": {"lists": [{"id": 1, "name": " "}]}}""",
+            """{"format": "expirywatch-backup", "version": 2, "items": [],
                "shopping": {"lists": [{"id": 1, "name": "Groceries"}], "items": [{"id": 1, "listId": 1, "name": ""}]}}""",
         )
         invalid.forEach { json -> assertFailsWith<BackupFormatException>(json) { BackupCodec.decode(json) } }
@@ -218,7 +235,7 @@ class BackupCodecTest {
     fun keepsShoppingListsConsistent() {
         val decoded = BackupCodec.decode(
             """
-            {"format": "expirywatch-backup", "version": 2,
+            {"format": "expirywatch-backup", "version": 2, "items": [],
              "categories": [{"id": 1, "name": "Dairy"}],
              "shopping": {
                "lists": [{"id": 1, "name": " Groceries "}],

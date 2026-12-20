@@ -72,6 +72,31 @@ class AutoBackupUseCasesTest {
     }
 
     @Test
+    fun failedRetryLeavesAllExistingCopiesUntouched() = runTest {
+        setFolder(folderUri)
+        repeat(6) { assertIs<BackupResult.Success>(runAutoBackup()) }
+        val copies = folder.folders.getValue(folderUri)
+        assertEquals(5, copies.size)
+        assertTrue("expirywatch-auto-backup-2026-03-10_000006.json" in copies)
+        val before = copies.toMap()
+        folder.writeFailure = IOException("Out of space")
+        assertEquals(BackupResult.IoError, runAutoBackup())
+        assertEquals(before, copies)
+    }
+
+    @Test
+    fun clockRollbackKeepsNewCopyAndIgnoresUnrelatedFiles() = runTest {
+        val invalid = "expirywatch-auto-backup-2020-02-31.json"
+        val future = (1..5).map { "expirywatch-auto-backup-2030-03-0$it.json" }
+        folder.folders[folderUri] = (future + invalid).associateWith { "original" }.toMutableMap()
+        assertIs<BackupResult.Success>(setFolder(folderUri))
+        val copies = folder.folders.getValue(folderUri)
+        assertEquals("original", copies[invalid])
+        assertFalse(future.first() in copies)
+        assertTrue("expirywatch-auto-backup-2026-03-10.json" in copies)
+    }
+
+    @Test
     fun aFailedBackupIsRecorded() = runTest {
         settings.setAutoBackupFolder(folderUri)
         folder.failWith = IOException("The folder is gone")

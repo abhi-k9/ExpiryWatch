@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.abhik9.expirywatch.core.common.AppInfo
+import io.github.abhik9.expirywatch.core.common.di.AppDispatcher
+import io.github.abhik9.expirywatch.core.common.di.Dispatcher
 import io.github.abhik9.expirywatch.core.domain.repository.DiagnosticsRepository
 import io.github.abhik9.expirywatch.core.domain.repository.ReminderProblem
 import io.github.abhik9.expirywatch.core.domain.repository.UserSettingsRepository
@@ -18,10 +20,12 @@ import io.github.abhik9.expirywatch.core.domain.usecase.ObserveReminderProblemsU
 import io.github.abhik9.expirywatch.core.domain.usecase.SetAutoBackupFolderUseCase
 import io.github.abhik9.expirywatch.core.model.ThemeMode
 import io.github.abhik9.expirywatch.core.model.UserSettings
+import java.io.IOException
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface SettingsEvent {
     data class BackupFinished(val operation: BackupOperation, val result: BackupResult) : SettingsEvent
@@ -62,6 +67,7 @@ class SettingsViewModel @Inject constructor(
     private val clock: Clock,
     val appInfo: AppInfo,
     observeReminderProblems: ObserveReminderProblemsUseCase,
+    @Dispatcher(AppDispatcher.Default) private val backupDispatcher: CoroutineDispatcher,
     private val setAutoBackupFolder: SetAutoBackupFolderUseCase,
 ) : ViewModel() {
     val settings: StateFlow<UserSettings?> = settingsRepository.settings
@@ -135,7 +141,10 @@ class SettingsViewModel @Inject constructor(
         isBackupInProgress = true
         viewModelScope.launch {
             val result = try {
-                block()
+                // JSON encoding and validation scale with inventory size. Providers switch to IO.
+                withContext(backupDispatcher) { block() }
+            } catch (_: IOException) {
+                BackupResult.IoError
             } finally {
                 isBackupInProgress = false
             }

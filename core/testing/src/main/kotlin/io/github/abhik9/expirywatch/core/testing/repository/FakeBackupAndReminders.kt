@@ -82,6 +82,8 @@ class FakeBackupFolder : BackupFolder {
     val accessible = mutableSetOf<String>()
     var failWith: IOException? = null
 
+    var writeFailure: IOException? = null
+
     override suspend fun keepAccess(folderUri: String) {
         accessible += folderUri
     }
@@ -92,6 +94,7 @@ class FakeBackupFolder : BackupFolder {
 
     override suspend fun write(folderUri: String, fileName: String, text: String) {
         failWith?.let { throw it }
+        writeFailure?.let { throw it }
         folders.getOrPut(folderUri) { mutableMapOf() }[fileName] = text
     }
 
@@ -100,9 +103,9 @@ class FakeBackupFolder : BackupFolder {
         return folders[folderUri].orEmpty().keys.toList()
     }
 
-    override suspend fun delete(folderUri: String, fileName: String) {
+    override suspend fun deleteFiles(folderUri: String, names: List<String>) {
         failWith?.let { throw it }
-        folders[folderUri]?.remove(fileName)
+        names.forEach { folders[folderUri]?.remove(it) }
     }
 }
 

@@ -64,6 +64,7 @@ class SettingsViewModelTest {
             clock = TestTime.clock,
             appInfo = AppInfo(versionName = "1.0", barcodeEngine = "ZXing", sourceCodeUrl = "https://example.com"),
             observeReminderProblems = ObserveReminderProblemsUseCase(reminderHealth, settings, TestTime.clock),
+            backupDispatcher = kotlinx.coroutines.Dispatchers.Main,
             setAutoBackupFolder = SetAutoBackupFolderUseCase(
                 settings,
                 backupFolder,

@@ -14,8 +14,12 @@ import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class BackupStats(
     val itemCount: Int,
@@ -106,10 +110,10 @@ private fun BackupSnapshot.stats() = BackupStats(
 )
 
 /**
- * Backs up all of the user's data to the folder they picked, as a dated file that replaces one
- * from the same day, and deletes all but the [newest few][KEEP_AUTO_BACKUPS] such files. Records
- * how it went in the settings. Does nothing while automatic backups are off.
+ * The weekly worker and Settings share one writer. Never overwrite a working backup on a retry.
+ * Only prune older automatic files after the provider has closed the new one successfully.
  */
+@Singleton
 class RunAutoBackupUseCase @Inject constructor(
     private val backupRepository: BackupRepository,
     private val backupFolder: BackupFolder,
@@ -118,18 +122,28 @@ class RunAutoBackupUseCase @Inject constructor(
     private val log: EventLog,
 ) {
     /** Returns the result, or `null` while automatic backups are off. */
-    suspend operator fun invoke(): BackupResult? {
-        val folder = settingsRepository.settings.first().autoBackupFolder ?: return null
+    suspend operator fun invoke(): BackupResult? = writer.withLock {
+        try {
+            val folder = settingsRepository.settings.first().autoBackupFolder ?: return@withLock null
+            backUpTo(folder)
+        } catch (e: IOException) {
+            log.record { "backup: settings unavailable: ${e.javaClass.name}" }
+            BackupResult.IoError
+        }
+    }
+
+    private val writer = Mutex()
+
+    private suspend fun backUpTo(folder: String): BackupResult {
         val now = Instant.now(clock)
         val result = try {
             val snapshot = backupRepository.createSnapshot(settingsRepository)
-            backupFolder.write(folder, autoBackupFileName(LocalDate.now(clock)), BackupCodec.encode(snapshot, now))
-            backupFolder.fileNames(folder)
-                .filter { AUTO_BACKUP_FILE_NAME.matches(it) }
-                // The dates in the names sort them oldest first.
-                .sortedDescending()
-                .drop(KEEP_AUTO_BACKUPS)
-                .forEach { backupFolder.delete(folder, it) }
+            val previous = backupFolder.fileNames(folder).filter(::isAutomaticBackup).sortedDescending()
+            val fileName = nextFileName(LocalDate.now(clock), previous)
+            backupFolder.write(folder, fileName, BackupCodec.encode(snapshot, now))
+            // Always keep the file just written, even if the device clock moved backwards.
+            val expired = previous.drop(KEEP_AUTO_BACKUPS - 1)
+            if (expired.isNotEmpty()) backupFolder.deleteFiles(folder, expired)
             BackupResult.Success(snapshot.stats()).also { log.record { "backup: automatic backup done, ${it.stats}" } }
         } catch (e: IOException) {
             log.record { "backup: automatic backup failed: ${e.javaClass.name}" }
@@ -143,9 +157,26 @@ class RunAutoBackupUseCase @Inject constructor(
         /** How many automatic backups are kept in the folder. */
         const val KEEP_AUTO_BACKUPS = 5
 
-        private val AUTO_BACKUP_FILE_NAME = Regex("""expirywatch-auto-backup-\d{4}-\d{2}-\d{2}\.json""")
+        private val filePattern = Regex("""expirywatch-auto-backup-(\d{4}-\d{2}-\d{2})(?:_\d{6})?\.json""")
 
-        fun autoBackupFileName(date: LocalDate) = "expirywatch-auto-backup-$date.json"
+        private fun isAutomaticBackup(name: String): Boolean {
+            val match = filePattern.matchEntire(name) ?: return false
+            return try {
+                LocalDate.parse(match.groupValues[1])
+                true
+            } catch (_: DateTimeParseException) {
+                false
+            }
+        }
+
+        // A fixed-width suffix keeps retries in chronological order under a filename sort.
+        private fun nextFileName(date: LocalDate, newestFirst: List<String>): String {
+            val prefix = "expirywatch-auto-backup-$date"
+            val latest = newestFirst.firstOrNull { it.startsWith(prefix) } ?: return "$prefix.json"
+            val sequence = latest.removeSuffix(".json").substringAfterLast('_', "0").toInt() + 1
+            if (sequence > 999_999) throw IOException("Too many backups on the same day")
+            return "${prefix}_${sequence.toString().padStart(6, '0')}.json"
+        }
     }
 }
 

@@ -36,6 +36,13 @@ class ContentResolverDocumentStoreTest {
     }
 
     @Test
+    fun cancelledDocumentWorkIsNotReportedAsAProviderFailure() {
+        assertFailsWith<kotlinx.coroutines.CancellationException> {
+            accessDocument { throw kotlinx.coroutines.CancellationException() }
+        }
+    }
+
+    @Test
     fun providerFailuresAreReportedAsIoErrors() = runTest {
         // As a provider does for a document the user no longer gives the app access to.
         resolver.registerOutputStreamSupplier(uri) { throw SecurityException("Permission denied") }

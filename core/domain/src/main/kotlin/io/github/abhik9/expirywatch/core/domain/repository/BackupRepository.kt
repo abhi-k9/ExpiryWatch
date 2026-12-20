@@ -36,7 +36,7 @@ interface BackupFolder {
     suspend fun releaseAccess(folderUri: String)
 
     /**
-     * Writes [text] to the file named [fileName] in the folder, replacing it if it's there.
+     * Creates [fileName] and writes [text]. Never truncate an existing document on retry.
      * @throws java.io.IOException when the file can't be written, e.g. the folder is gone.
      */
     suspend fun write(folderUri: String, fileName: String, text: String)
@@ -45,7 +45,7 @@ interface BackupFolder {
     suspend fun fileNames(folderUri: String): List<String>
 
     /** @throws java.io.IOException when the file can't be deleted. */
-    suspend fun delete(folderUri: String, fileName: String)
+    suspend fun deleteFiles(folderUri: String, names: List<String>)
 }
 
 /** Runs the automatic backup every week while it's on. */

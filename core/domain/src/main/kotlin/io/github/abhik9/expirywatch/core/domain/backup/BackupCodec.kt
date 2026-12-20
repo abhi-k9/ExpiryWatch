@@ -13,10 +13,10 @@ import io.github.abhik9.expirywatch.core.model.ShoppingHistoryEntry
 import io.github.abhik9.expirywatch.core.model.ShoppingItem
 import io.github.abhik9.expirywatch.core.model.ShoppingList
 import io.github.abhik9.expirywatch.core.model.StorageLocation
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeParseException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -67,22 +67,25 @@ object BackupCodec {
         } catch (e: IllegalArgumentException) {
             throw BackupFormatException("Not an ExpiryWatch backup file", e)
         }
-        if (file.format != FORMAT) throw BackupFormatException("Unknown file format '${file.format}'")
+        if (file.format != FORMAT) throw BackupFormatException("Unknown backup format")
         if (file.version !in 1..CURRENT_VERSION) {
-            throw BackupFormatException("Backup version ${file.version} is newer than this app supports")
+            throw BackupFormatException("Unsupported backup version ${file.version}")
         }
 
-        // Defaults let us read sparse legacy files, but a header alone must never clear inventory.
-        // Only an otherwise empty file needs a second look to distinguish an explicit empty array
-        // from an absent one. Keeping the DTO non-nullable also rejects a malformed "items": null.
-        if (file.hasNoData() && "items" !in json.parseToJsonElement(text).jsonObject) {
-            throw BackupFormatException("Backup has no data sections")
+        // Only legacy exports could omit inventory. An explicit empty array is valid, but a
+        // partial v2 document (even one with shopping data) must never wipe existing stock.
+        if (file.items.isEmpty() && (file.version >= 2 || file.hasNoData()) &&
+            "items" !in json.parseToJsonElement(text).jsonObject
+        ) {
+            throw BackupFormatException("Backup is missing its items section")
         }
 
         return try {
             file.toSnapshot()
-        } catch (e: DateTimeParseException) {
+        } catch (e: DateTimeException) {
             throw BackupFormatException("Backup contains an invalid date", e)
+        } catch (e: ArithmeticException) {
+            throw BackupFormatException("Backup contains a date outside the supported range", e)
         }
     }
 
@@ -125,17 +128,19 @@ object BackupCodec {
                     location = dto.locationId?.let(locationsById::get),
                     quantity = dto.quantity.takeIf(ItemValidator::isValidQuantity) ?: 1.0,
                     unit = enumValueOrDefault(dto.unit, QuantityUnit.PIECES),
-                    expiryDate = LocalDate.parse(dto.expiryDate),
-                    openedDate = dto.openedDate?.let(LocalDate::parse),
+                    expiryDate = parseItemDate(dto.expiryDate),
+                    openedDate = dto.openedDate?.let(::parseItemDate),
                     useWithinDaysAfterOpening = dto.useWithinDaysAfterOpening
                         ?.takeIf { it in ItemValidator.OPENED_WINDOW_DAYS_RANGE },
                     notes = dto.notes,
                     imageUrl = dto.imageUrl,
                     status = enumValueOrDefault(dto.status, ItemStatus.ACTIVE),
-                    finishedDate = dto.finishedDate?.let(LocalDate::parse),
+                    finishedDate = dto.finishedDate?.let(::parseItemDate),
                     createdAt = dto.createdAt?.let(::parseInstant) ?: Instant.EPOCH,
                     updatedAt = dto.updatedAt?.let(::parseInstant) ?: Instant.EPOCH,
-                    remindersSnoozedUntil = dto.remindersSnoozedUntil?.let(LocalDate::parse),
+                    remindersSnoozedUntil = dto.remindersSnoozedUntil?.let {
+                        if (it == Item.SNOOZED_INDEFINITELY.toString()) Item.SNOOZED_INDEFINITELY else parseItemDate(it)
+                    },
                     customGroup = dto.groupId?.let(groupsById::get),
                     remindDaysBefore = dto.remindDaysBefore?.takeIf { it in ItemValidator.REMIND_DAYS_BEFORE_RANGE },
                     price = dto.price?.takeIf { it.isFinite() && it in 0.0..ItemValidator.MAX_PRICE },
@@ -222,14 +227,21 @@ object BackupCodec {
     }
 
     private fun requireValidIds(ids: List<Long>, kind: String) {
-        if (ids.any { it <= 0 }) throw BackupFormatException("Backup contains $kind with invalid ids")
+        // SQLite AUTOINCREMENT cannot generate the next key after Long.MAX_VALUE.
+        if (ids.any { it <= 0 || it == Long.MAX_VALUE }) {
+            throw BackupFormatException(
+                "Backup contains $kind with invalid ids",
+            )
+        }
         if (ids.toSet().size != ids.size) throw BackupFormatException("Backup contains duplicate $kind")
     }
 
-    private fun parseInstant(value: String): Instant = try {
-        Instant.parse(value)
-    } catch (e: DateTimeParseException) {
-        throw BackupFormatException("Backup contains an invalid timestamp", e)
+    // The date picker and Room's Instant converter both require a signed millisecond value.
+    // Check this before opening the restore transaction, while failure is still harmless.
+    private fun parseInstant(value: String): Instant = Instant.parse(value).also { it.toEpochMilli() }
+
+    private fun parseItemDate(value: String): LocalDate = LocalDate.parse(value).also {
+        it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }
 
     private fun Instant.toLocalDateOrNull(): LocalDate? =
