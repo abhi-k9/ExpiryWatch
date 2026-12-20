@@ -14,7 +14,13 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 /** Configures the base Kotlin and Android options shared by application and library modules. */
 internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
     commonExtension.apply {
-        compileSdk = AndroidSdk.COMPILE
+        compileSdk {
+            version = release(AndroidSdk.COMPILE) { minorApiLevel = AndroidSdk.COMPILE_MINOR }
+        }
+
+        testOptions.animationsDisabled = true
+        testOptions.unitTests.isIncludeAndroidResources = true
+        sourceSets.getByName("test").resources.srcDir(rootProject.file("build-logic/test-resources"))
 
         defaultConfig.apply {
             minSdk = AndroidSdk.MIN
