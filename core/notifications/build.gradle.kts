@@ -13,7 +13,7 @@ dependencies {
     implementation(projects.core.ui)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.hilt.work)
-    implementation(libs.androidx.work.ktx)
+    implementation(libs.androidx.work.runtime)
     ksp(libs.androidx.hilt.compiler)
 
     testImplementation(projects.core.testing)

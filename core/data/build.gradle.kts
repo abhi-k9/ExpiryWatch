@@ -13,10 +13,10 @@ dependencies {
     implementation(projects.core.database)
     implementation(projects.core.datastore)
     implementation(projects.core.network)
-    implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.hilt.work)
-    implementation(libs.androidx.work.ktx)
+    implementation(libs.androidx.work.runtime)
     ksp(libs.androidx.hilt.compiler)
 
     testImplementation(projects.core.testing)
