@@ -1,8 +1,8 @@
 package io.github.abhik9.expirywatch.core.ui
 
-import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Test
 
 class ProductImageTest {
     @Test
