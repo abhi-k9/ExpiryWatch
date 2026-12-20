@@ -3,6 +3,7 @@ package io.github.abhik9.expirywatch.core.domain.usecase
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
 import io.github.abhik9.expirywatch.core.domain.backup.BackupCodec
 import io.github.abhik9.expirywatch.core.domain.backup.BackupSnapshot
+import io.github.abhik9.expirywatch.core.domain.repository.UserSettingsRepository
 import io.github.abhik9.expirywatch.core.model.AutoBackupRun
 import io.github.abhik9.expirywatch.core.testing.TestData
 import io.github.abhik9.expirywatch.core.testing.TestTime
@@ -109,6 +110,18 @@ class AutoBackupUseCasesTest {
     fun nothingRunsWhileAutomaticBackupsAreOff() = runTest {
         assertNull(runAutoBackup())
         assertNull(settings.settings.first().lastAutoBackup)
+    }
+
+    @Test
+    fun failedFolderChangeReleasesTheNewGrantAndKeepsTheOldOne() = runTest {
+        setFolder(folderUri)
+        val readOnly = object : UserSettingsRepository by settings {
+            override suspend fun setAutoBackupFolder(uri: String?) = throw IOException("Cannot persist")
+        }
+        val change = SetAutoBackupFolderUseCase(readOnly, folder, scheduler, runAutoBackup)
+        assertEquals(BackupResult.IoError, change("content://tree/elsewhere"))
+        assertEquals(setOf(folderUri), folder.accessible)
+        assertTrue(scheduler.scheduled)
     }
 
     @Test

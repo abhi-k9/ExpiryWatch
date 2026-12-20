@@ -36,6 +36,14 @@ class ContentResolverDocumentStoreTest {
     }
 
     @Test
+    fun onlyProviderDocumentsCanBeOpened() = runTest {
+        for (uri in listOf("file:///backup.json", "/backup.json", "content:///missing-provider")) {
+            assertFailsWith<IOException> { store.readText(uri) }
+            assertFailsWith<IOException> { store.writeText(uri, "{}") }
+        }
+    }
+
+    @Test
     fun cancelledDocumentWorkIsNotReportedAsAProviderFailure() {
         assertFailsWith<kotlinx.coroutines.CancellationException> {
             accessDocument { throw kotlinx.coroutines.CancellationException() }

@@ -1,11 +1,11 @@
 package io.github.abhik9.expirywatch.core.data.repository
 
 import android.content.Context
-import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.abhik9.expirywatch.core.common.di.AppDispatcher
 import io.github.abhik9.expirywatch.core.common.di.Dispatcher
 import io.github.abhik9.expirywatch.core.data.accessDocument
+import io.github.abhik9.expirywatch.core.data.documentUri
 import io.github.abhik9.expirywatch.core.domain.repository.DocumentStore
 import java.io.IOException
 import javax.inject.Inject
@@ -20,7 +20,7 @@ internal class ContentResolverDocumentStore @Inject constructor(
     override suspend fun writeText(uri: String, text: String) = withContext(ioDispatcher) {
         accessDocument {
             // "wt" truncates, so overwriting an existing, longer file leaves no stale tail.
-            val stream = context.contentResolver.openOutputStream(uri.toUri(), "wt")
+            val stream = context.contentResolver.openOutputStream(uri.documentUri(), "wt")
                 ?: throw IOException("Can't open document for writing")
             stream.bufferedWriter().use { it.write(text) }
         }
@@ -28,7 +28,7 @@ internal class ContentResolverDocumentStore @Inject constructor(
 
     override suspend fun readText(uri: String): String = withContext(ioDispatcher) {
         accessDocument {
-            val stream = context.contentResolver.openInputStream(uri.toUri())
+            val stream = context.contentResolver.openInputStream(uri.documentUri())
                 ?: throw IOException("Can't open document for reading")
             stream.bufferedReader().use { it.readText() }
         }

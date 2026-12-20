@@ -124,7 +124,7 @@ class SettingsViewModel @Inject constructor(
         setAutoBackupFolder(uri) ?: BackupResult.IoError
     }
 
-    fun stopAutoBackups() = launch { setAutoBackupFolder(null) }
+    fun stopAutoBackups() = runBackup(BackupOperation.AUTO_BACKUP) { setAutoBackupFolder(null) }
 
     fun setDiagnosticsRecording(enabled: Boolean) = diagnosticsRepository.setRecording(enabled)
 
@@ -136,7 +136,7 @@ class SettingsViewModel @Inject constructor(
 
     // The Settings screen can launch several document operations. Claim the busy flag before
     // launching so a second tap cannot start a competing import or export from this screen.
-    private fun runBackup(operation: BackupOperation, block: suspend () -> BackupResult) {
+    private fun runBackup(operation: BackupOperation, block: suspend () -> BackupResult?) {
         if (isBackupInProgress) return
         isBackupInProgress = true
         viewModelScope.launch {
@@ -148,7 +148,7 @@ class SettingsViewModel @Inject constructor(
             } finally {
                 isBackupInProgress = false
             }
-            _events.send(SettingsEvent.BackupFinished(operation, result))
+            if (result != null) _events.send(SettingsEvent.BackupFinished(operation, result))
         }
     }
 

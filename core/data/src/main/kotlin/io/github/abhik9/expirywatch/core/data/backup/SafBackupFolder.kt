@@ -5,11 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
-import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.abhik9.expirywatch.core.common.di.AppDispatcher
 import io.github.abhik9.expirywatch.core.common.di.Dispatcher
 import io.github.abhik9.expirywatch.core.data.accessDocument
+import io.github.abhik9.expirywatch.core.data.documentUri
 import io.github.abhik9.expirywatch.core.domain.backup.BackupCodec
 import io.github.abhik9.expirywatch.core.domain.repository.BackupFolder
 import java.io.IOException
@@ -25,20 +25,20 @@ internal class SafBackupFolder @Inject constructor(
     private val resolver get() = context.contentResolver
 
     override suspend fun keepAccess(folderUri: String) = withContext(ioDispatcher) {
-        accessDocument { resolver.takePersistableUriPermission(folderUri.toUri(), ACCESS) }
+        accessDocument { resolver.takePersistableUriPermission(folderUri.documentUri(), ACCESS) }
     }
 
     override suspend fun releaseAccess(folderUri: String) = withContext(ioDispatcher) {
         try {
-            resolver.releasePersistableUriPermission(folderUri.toUri(), ACCESS)
-        } catch (e: SecurityException) {
+            accessDocument { resolver.releasePersistableUriPermission(folderUri.documentUri(), ACCESS) }
+        } catch (_: IOException) {
             // The access was already gone, e.g. revoked by the user.
         }
     }
 
     override suspend fun write(folderUri: String, fileName: String, text: String) = withContext(ioDispatcher) {
         accessDocument {
-            val tree = folderUri.toUri()
+            val tree = folderUri.documentUri()
             val document = DocumentsContract.createDocument(resolver, tree.root(), BackupCodec.MIME_TYPE, fileName)
                 ?: throw IOException("Cannot create backup")
             try {
@@ -59,13 +59,13 @@ internal class SafBackupFolder @Inject constructor(
     }
 
     override suspend fun fileNames(folderUri: String): List<String> = withContext(ioDispatcher) {
-        accessDocument { children(folderUri.toUri()).keys.toList() }
+        accessDocument { children(folderUri.documentUri()).keys.toList() }
     }
 
     override suspend fun deleteFiles(folderUri: String, names: List<String>) = withContext(ioDispatcher) {
         accessDocument {
             // A single query covers the entire rotation, even after a long gap between backups.
-            val documents = children(folderUri.toUri())
+            val documents = children(folderUri.documentUri())
             for (name in names) {
                 val document = documents[name] ?: continue
                 if (!DocumentsContract.deleteDocument(resolver, document)) throw IOException("Cannot delete backup")

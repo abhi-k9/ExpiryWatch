@@ -200,7 +200,13 @@ class SetAutoBackupFolderUseCase @Inject constructor(
                 return BackupResult.IoError
             }
         }
-        settingsRepository.setAutoBackupFolder(uri)
+        try {
+            settingsRepository.setAutoBackupFolder(uri)
+        } catch (_: IOException) {
+            // A failed settings write must leave only the original permission in place.
+            if (uri != null && uri != previous) backupFolder.releaseAccess(uri)
+            return BackupResult.IoError
+        }
         if (previous != null && previous != uri) backupFolder.releaseAccess(previous)
         if (uri == null) {
             scheduler.cancel()
