@@ -2,6 +2,7 @@ package io.github.abhik9.expirywatch.core.domain.repository
 
 import io.github.abhik9.expirywatch.core.model.Item
 import io.github.abhik9.expirywatch.core.model.ItemStatus
+import io.github.abhik9.expirywatch.core.model.ProductInfo
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -22,14 +23,12 @@ interface ItemRepository {
     /** Inserts a new item (when [Item.id] is 0) or updates an existing one. Returns its id. */
     suspend fun upsert(item: Item): Long
 
-    /** Saves all of [items] like [upsert], or none of them if one fails. Returns their ids in order. */
-    suspend fun upsertAll(items: List<Item>): List<Long>
-
     /**
-     * Replaces [original] and adds the extra packages in one transaction. Returns false without
-     * writing anything if the item changed or disappeared while the editor was open.
+     * Save the primary item, extra packages and optional barcode history atomically. Return the
+     * primary ID or null if [original] changed or disappeared while the form was open.
+     * @throws java.io.IOException if storage failed. The entire batch is rolled back.
      */
-    suspend fun updateIfUnchanged(original: Item, updated: Item, additional: List<Item>): Boolean
+    suspend fun save(original: Item?, item: Item, additional: List<Item>, product: ProductInfo?): Long?
 
     /** Moves between stock and history. Returns false if the item is missing or already on that side. */
     suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean

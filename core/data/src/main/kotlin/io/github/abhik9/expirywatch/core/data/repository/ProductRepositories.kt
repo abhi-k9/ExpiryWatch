@@ -1,7 +1,6 @@
 package io.github.abhik9.expirywatch.core.data.repository
 
 import io.github.abhik9.expirywatch.core.database.dao.ProductDao
-import io.github.abhik9.expirywatch.core.database.model.asEntity
 import io.github.abhik9.expirywatch.core.database.model.asExternalModel
 import io.github.abhik9.expirywatch.core.domain.repository.ProductCatalog
 import io.github.abhik9.expirywatch.core.domain.repository.ProductHistoryRepository
@@ -15,8 +14,6 @@ internal class RoomProductHistoryRepository @Inject constructor(
     private val productDao: ProductDao,
 ) : ProductHistoryRepository {
     override suspend fun find(barcode: String): ProductInfo? = productDao.find(barcode)?.asExternalModel()
-
-    override suspend fun remember(product: ProductInfo) = productDao.upsert(product.asEntity())
 }
 
 internal class OpenFoodFactsProductCatalog @Inject constructor(

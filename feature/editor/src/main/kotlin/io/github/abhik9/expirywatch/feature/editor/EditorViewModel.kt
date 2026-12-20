@@ -37,6 +37,7 @@ import io.github.abhik9.expirywatch.core.model.StorageLocation
 import io.github.abhik9.expirywatch.core.navigation.EditorNavKey
 import io.github.abhik9.expirywatch.core.ui.parseQuantity
 import io.github.abhik9.expirywatch.core.ui.toQuantityText
+import java.io.IOException
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.Job
@@ -126,6 +127,8 @@ sealed interface EditorEvent {
 
     /** Keep the draft available to copy when another action changed the stored item. */
     data object Conflict : EditorEvent
+
+    data object SaveFailed : EditorEvent
 
     /** A new item was saved and the form is ready for another one. */
     data class ReadyForNextItem(val savedName: String) : EditorEvent
@@ -257,31 +260,41 @@ class EditorViewModel @AssistedInject constructor(
         isSaving = true
         val submitted = form
         viewModelScope.launch {
-            val item = buildItem(submitted, expiryDate)
-            val additionalDates = submitted.additionalDates.mapNotNull { row ->
-                row.quantityText.parseQuantity()?.let { AdditionalDate(row.expiryDate, it) }
+            try {
+                persist(submitted, expiryDate, addAnother)
+            } catch (_: IOException) {
+                // The repository rolled back every package and its barcode. Keep the draft for retry.
+                _events.send(EditorEvent.SaveFailed)
+            } finally {
+                isSaving = false
             }
-            when (val result = saveItem(item, additionalDates, original = existingItem)) {
-                is SaveItemResult.Saved -> {
-                    if (addAnother) {
-                        // A lookup for the previous product must never fill the next item's form.
-                        lookupJob?.cancel()
-                        lookup = LookupState.Idle
-                        form = EditorForm(categoryId = item.category?.id, locationId = item.location?.id)
-                        initialForm = form
-                        errors = emptySet()
-                        invalidAdditionalQuantities = emptySet()
-                        _events.send(EditorEvent.ReadyForNextItem(item.name))
-                    } else {
-                        _events.send(EditorEvent.Done)
-                    }
+        }
+    }
+
+    private suspend fun persist(submitted: EditorForm, expiryDate: LocalDate, addAnother: Boolean) {
+        val item = buildItem(submitted, expiryDate)
+        val additionalDates = submitted.additionalDates.mapNotNull { row ->
+            row.quantityText.parseQuantity()?.let { AdditionalDate(row.expiryDate, it) }
+        }
+        when (val result = saveItem(item, additionalDates, original = existingItem)) {
+            is SaveItemResult.Saved -> {
+                if (addAnother) {
+                    // A lookup for the previous product must never fill the next item's form.
+                    lookupJob?.cancel()
+                    lookup = LookupState.Idle
+                    form = EditorForm(categoryId = item.category?.id, locationId = item.location?.id)
+                    initialForm = form
+                    errors = emptySet()
+                    invalidAdditionalQuantities = emptySet()
+                    _events.send(EditorEvent.ReadyForNextItem(item.name))
+                } else {
+                    _events.send(EditorEvent.Done)
                 }
-
-                SaveItemResult.Conflict -> _events.send(EditorEvent.Conflict)
-
-                is SaveItemResult.Invalid -> errors = result.errors.map(::toEditorError).toSet()
             }
-            isSaving = false
+
+            SaveItemResult.Conflict -> _events.send(EditorEvent.Conflict)
+
+            is SaveItemResult.Invalid -> errors = result.errors.map(::toEditorError).toSet()
         }
     }
 

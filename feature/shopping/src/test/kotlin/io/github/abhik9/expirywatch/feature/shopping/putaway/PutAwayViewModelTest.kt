@@ -7,7 +7,6 @@ import io.github.abhik9.expirywatch.core.testing.MainDispatcherRule
 import io.github.abhik9.expirywatch.core.testing.TestData
 import io.github.abhik9.expirywatch.core.testing.TestTime
 import io.github.abhik9.expirywatch.core.testing.repository.FakeItemRepository
-import io.github.abhik9.expirywatch.core.testing.repository.FakeProductHistoryRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeShoppingRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeStorageLocationRepository
 import kotlin.test.assertEquals
@@ -28,7 +27,7 @@ class PutAwayViewModelTest {
         listId = listId,
         getPutAwayDrafts = GetPutAwayDraftsUseCase(shopping, items, TestTime.clock),
         locationRepository = FakeStorageLocationRepository(listOf(TestData.fridge, TestData.pantry)),
-        putAway = PutAwayUseCase(SaveItemUseCase(items, FakeProductHistoryRepository(), TestTime.clock), shopping),
+        putAway = PutAwayUseCase(SaveItemUseCase(items, TestTime.clock), shopping),
     )
 
     private suspend fun buy(listId: Long, name: String) =

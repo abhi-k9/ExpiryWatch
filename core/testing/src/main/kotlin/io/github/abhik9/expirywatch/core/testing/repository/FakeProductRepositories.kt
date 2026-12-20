@@ -10,7 +10,7 @@ class FakeProductHistoryRepository : ProductHistoryRepository {
 
     override suspend fun find(barcode: String): ProductInfo? = products[barcode]
 
-    override suspend fun remember(product: ProductInfo) {
+    fun remember(product: ProductInfo) {
         products[product.barcode] = product
     }
 }

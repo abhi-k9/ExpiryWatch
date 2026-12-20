@@ -9,6 +9,7 @@ import io.github.abhik9.expirywatch.core.database.model.asExternalModel
 import io.github.abhik9.expirywatch.core.domain.repository.ItemRepository
 import io.github.abhik9.expirywatch.core.model.Item
 import io.github.abhik9.expirywatch.core.model.ItemStatus
+import io.github.abhik9.expirywatch.core.model.ProductInfo
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -42,18 +43,22 @@ internal class RoomItemRepository @Inject constructor(
         item.id
     }
 
-    override suspend fun upsertAll(items: List<Item>): List<Long> =
-        database.withTransaction { items.map { upsert(it) } }
-
-    override suspend fun updateIfUnchanged(original: Item, updated: Item, additional: List<Item>): Boolean =
+    override suspend fun save(
+        original: Item?,
+        item: Item,
+        additional: List<Item>,
+        product: ProductInfo?,
+    ): Long? = reportingFailures {
         database.withTransaction {
             // Status, snooze and group updates do not bump updatedAt. Compare the complete row
-            // under the same write lock as the save, including all additional expiry dates.
-            if (itemDao.getById(original.id) != original.asEntity()) return@withTransaction false
-            upsert(updated)
+            // under the same write lock used for packages and the scanner's product history.
+            if (original != null && itemDao.getById(original.id) != original.asEntity()) return@withTransaction null
+            val id = upsert(item)
             additional.forEach { upsert(it) }
-            true
+            if (product != null) database.productDao().upsert(product.asEntity())
+            id
         }
+    }
 
     override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean {
         val changed = itemDao.updateStatus(id, status, finishedDate) != 0

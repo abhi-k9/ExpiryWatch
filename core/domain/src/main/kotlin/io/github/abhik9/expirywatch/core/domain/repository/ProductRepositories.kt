@@ -5,8 +5,6 @@ import io.github.abhik9.expirywatch.core.model.ProductInfo
 /** Products the user has saved before, keyed by barcode. */
 interface ProductHistoryRepository {
     suspend fun find(barcode: String): ProductInfo?
-
-    suspend fun remember(product: ProductInfo)
 }
 
 /** An online product database, such as Open Food Facts. */

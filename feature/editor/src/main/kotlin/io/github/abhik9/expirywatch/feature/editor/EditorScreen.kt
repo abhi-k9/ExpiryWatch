@@ -101,6 +101,11 @@ internal fun EditorRoute(
             when (event) {
                 EditorEvent.Done -> onDone()
 
+                EditorEvent.SaveFailed -> snackbarHostState.showSnackbar(
+                    message = resources.getString(R.string.feature_editor_save_failed),
+                    withDismissAction = true,
+                )
+
                 EditorEvent.Conflict -> snackbarHostState.showSnackbar(
                     message = resources.getString(R.string.feature_editor_conflict),
                     withDismissAction = true,

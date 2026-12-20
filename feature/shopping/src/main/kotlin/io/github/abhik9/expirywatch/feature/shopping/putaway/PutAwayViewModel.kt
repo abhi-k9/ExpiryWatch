@@ -1,6 +1,5 @@
 package io.github.abhik9.expirywatch.feature.shopping.putaway
 
-import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +14,7 @@ import io.github.abhik9.expirywatch.core.domain.shopping.GetPutAwayDraftsUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.PutAwayDraft
 import io.github.abhik9.expirywatch.core.domain.shopping.PutAwayUseCase
 import io.github.abhik9.expirywatch.core.model.StorageLocation
+import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -96,7 +96,7 @@ class PutAwayViewModel @AssistedInject constructor(
             try {
                 val saved = putAway(chosen.map { it.draft })
                 state = PutAwayState.Done(count = saved, skipped = chosen.size - saved)
-            } catch (_: SQLiteException) {
+            } catch (_: IOException) {
                 // Room rolled back the transfer. Keep the dates and selections available for retry.
                 state = editing.copy(saveFailed = true)
             }

@@ -1,6 +1,5 @@
 package io.github.abhik9.expirywatch.core.data.repository
 
-import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import io.github.abhik9.expirywatch.core.database.ExpiryWatchDatabase
 import io.github.abhik9.expirywatch.core.database.model.CategoryEntity
@@ -17,7 +16,6 @@ import io.github.abhik9.expirywatch.core.domain.backup.BackupSnapshot
 import io.github.abhik9.expirywatch.core.domain.backup.ShoppingBackup
 import io.github.abhik9.expirywatch.core.domain.productKey
 import io.github.abhik9.expirywatch.core.domain.repository.BackupRepository
-import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -74,12 +72,5 @@ internal class RoomBackupRepository @Inject constructor(
             items = dao.getAllItems().map(PopulatedShoppingItem::asExternalModel),
             history = dao.getAllHistory().map(PopulatedShoppingHistory::asExternalModel),
         )
-    }
-
-    /** The database reports problems such as a full disk as SQLiteExceptions. */
-    private inline fun <T> reportingFailures(block: () -> T): T = try {
-        block()
-    } catch (e: SQLiteException) {
-        throw IOException("Backup data couldn't be read or written", e)
     }
 }

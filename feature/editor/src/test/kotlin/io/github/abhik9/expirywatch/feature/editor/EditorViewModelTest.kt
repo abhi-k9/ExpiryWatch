@@ -40,6 +40,23 @@ class EditorViewModelTest {
     private fun viewModel(key: EditorNavKey = EditorNavKey()) = fixture.viewModel(key)
 
     @Test
+    fun aStorageFailureKeepsTheDraftAndAllowsOneCleanRetry() = runTest {
+        val editor = viewModel()
+        editor.updateForm { it.copy(name = "Tea", expiryDate = TestTime.today).withAdditionalDate(TestTime.today) }
+        val draft = editor.form
+        items.saveFailure = java.io.IOException("Storage full")
+        editor.save()
+        assertEquals(EditorEvent.SaveFailed, editor.events.first())
+        assertEquals(draft, editor.form)
+        assertTrue(items.currentItems.isEmpty())
+
+        items.saveFailure = null
+        editor.save()
+        assertEquals(EditorEvent.Done, editor.events.first())
+        assertEquals(2, items.currentItems.size)
+    }
+
+    @Test
     fun anOversizedAdditionalQuantityMarksOnlyItsOwnRow() = runTest {
         val editor = viewModel()
         editor.updateForm { it.copy(name = "Tea", expiryDate = TestTime.today).withAdditionalDate(TestTime.today) }

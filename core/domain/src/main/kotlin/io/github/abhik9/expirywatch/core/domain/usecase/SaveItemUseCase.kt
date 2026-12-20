@@ -1,7 +1,6 @@
 package io.github.abhik9.expirywatch.core.domain.usecase
 
 import io.github.abhik9.expirywatch.core.domain.repository.ItemRepository
-import io.github.abhik9.expirywatch.core.domain.repository.ProductHistoryRepository
 import io.github.abhik9.expirywatch.core.model.Item
 import io.github.abhik9.expirywatch.core.model.ItemStatus
 import io.github.abhik9.expirywatch.core.model.ProductInfo
@@ -67,7 +66,6 @@ object ItemValidator {
  */
 class SaveItemUseCase @Inject constructor(
     private val itemRepository: ItemRepository,
-    private val productHistoryRepository: ProductHistoryRepository,
     private val clock: Clock,
 ) {
     /** An edit must include the snapshot that seeded the form, before any user changes. */
@@ -99,16 +97,9 @@ class SaveItemUseCase @Inject constructor(
         val errors = all.flatMapTo(mutableSetOf(), ItemValidator::validate)
         if (errors.isNotEmpty()) return SaveItemResult.Invalid(errors)
 
-        val savedId = if (original == null) {
-            itemRepository.upsertAll(all).first()
-        } else {
-            if (!itemRepository.updateIfUnchanged(original, toSave, additionalItems)) return SaveItemResult.Conflict
-            toSave.id
-        }
-
-        toSave.barcode?.let { barcode ->
-            productHistoryRepository.remember(toSave.toProductInfo(barcode))
-        }
+        val product = toSave.barcode?.let { toSave.toProductInfo(it) }
+        val savedId = itemRepository.save(original, toSave, additionalItems, product)
+            ?: return SaveItemResult.Conflict
         return SaveItemResult.Saved(savedId)
     }
 

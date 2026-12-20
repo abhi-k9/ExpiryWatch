@@ -19,7 +19,6 @@ import io.github.abhik9.expirywatch.core.testing.repository.FakeCategoryReposito
 import io.github.abhik9.expirywatch.core.testing.repository.FakeCustomGroupRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeItemRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeProductCatalog
-import io.github.abhik9.expirywatch.core.testing.repository.FakeProductHistoryRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeShoppingRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeStorageLocationRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeUserSettingsRepository
@@ -27,7 +26,7 @@ import io.github.abhik9.expirywatch.core.testing.repository.FakeUserSettingsRepo
 /** The fakes behind an [EditorViewModel], for tests. */
 internal class EditorFixture {
     val items = FakeItemRepository()
-    val history = FakeProductHistoryRepository()
+    val history = items.history
     val catalog = FakeProductCatalog()
     val settings = FakeUserSettingsRepository()
     val shopping = FakeShoppingRepository()
@@ -47,7 +46,7 @@ internal class EditorFixture {
         groupRepository = groups,
         observeLabelsByUse = ObserveLabelsByUseUseCase(categories, locations, groups, items, TestTime.clock),
         itemRepository = items,
-        saveItem = SaveItemUseCase(items, history, TestTime.clock),
+        saveItem = SaveItemUseCase(items, TestTime.clock),
         finishItem = FinishItemUseCase(items, TestTime.clock),
         deleteItem = DeleteItemUseCase(items, recentlyDeleted),
         lookupProduct = LookupProductUseCase(history, lookupCatalog, settings, EventLog.NONE),

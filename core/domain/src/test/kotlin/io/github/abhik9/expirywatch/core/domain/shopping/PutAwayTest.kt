@@ -6,7 +6,6 @@ import io.github.abhik9.expirywatch.core.model.QuantityUnit
 import io.github.abhik9.expirywatch.core.testing.TestData
 import io.github.abhik9.expirywatch.core.testing.TestTime
 import io.github.abhik9.expirywatch.core.testing.repository.FakeItemRepository
-import io.github.abhik9.expirywatch.core.testing.repository.FakeProductHistoryRepository
 import io.github.abhik9.expirywatch.core.testing.repository.FakeShoppingRepository
 import java.time.Duration
 import kotlin.test.Test
@@ -19,7 +18,7 @@ class PutAwayTest {
     private val shopping = FakeShoppingRepository()
     private val getDrafts = GetPutAwayDraftsUseCase(shopping, items, TestTime.clock)
     private val putAway =
-        PutAwayUseCase(SaveItemUseCase(items, FakeProductHistoryRepository(), TestTime.clock), shopping)
+        PutAwayUseCase(SaveItemUseCase(items, TestTime.clock), shopping)
     private val today = TestTime.today
 
     private suspend fun buy(name: String, quantity: Double = 1.0, checked: Boolean = true) = shopping.upsertItem(

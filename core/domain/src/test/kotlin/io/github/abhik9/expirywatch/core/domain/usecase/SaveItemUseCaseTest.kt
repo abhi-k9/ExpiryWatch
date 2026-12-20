@@ -4,7 +4,6 @@ import io.github.abhik9.expirywatch.core.model.ProductSource
 import io.github.abhik9.expirywatch.core.testing.TestData
 import io.github.abhik9.expirywatch.core.testing.TestTime
 import io.github.abhik9.expirywatch.core.testing.repository.FakeItemRepository
-import io.github.abhik9.expirywatch.core.testing.repository.FakeProductHistoryRepository
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,8 +13,8 @@ import kotlinx.coroutines.test.runTest
 
 class SaveItemUseCaseTest {
     private val items = FakeItemRepository()
-    private val history = FakeProductHistoryRepository()
-    private val saveItem = SaveItemUseCase(items, history, TestTime.clock)
+    private val history = items.history
+    private val saveItem = SaveItemUseCase(items, TestTime.clock)
 
     @Test
     fun rejectsInvalidItems() = runTest {

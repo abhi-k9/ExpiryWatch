@@ -1,7 +1,6 @@
 package io.github.abhik9.expirywatch.core.data
 
 import android.content.Context
-import android.database.sqlite.SQLiteException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.abhik9.expirywatch.core.common.diagnostics.EventLog
@@ -13,6 +12,7 @@ import io.github.abhik9.expirywatch.core.data.repository.RoomProductHistoryRepos
 import io.github.abhik9.expirywatch.core.data.repository.RoomShoppingRepository
 import io.github.abhik9.expirywatch.core.data.repository.RoomStorageLocationRepository
 import io.github.abhik9.expirywatch.core.database.ExpiryWatchDatabase
+import io.github.abhik9.expirywatch.core.database.model.asEntity
 import io.github.abhik9.expirywatch.core.domain.backup.BackupSnapshot
 import io.github.abhik9.expirywatch.core.domain.shopping.AddToShoppingListUseCase
 import io.github.abhik9.expirywatch.core.domain.shopping.ObserveKnownProductsUseCase
@@ -35,9 +35,11 @@ import io.github.abhik9.expirywatch.core.testing.TestData
 import io.github.abhik9.expirywatch.core.testing.TestTime
 import io.github.abhik9.expirywatch.core.testing.diagnostics.RecordingEventLog
 import io.github.abhik9.expirywatch.core.testing.repository.FakeUserSettingsRepository
+import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -75,7 +77,7 @@ class RoomRepositoriesTest {
     fun aStaleEditorSaveCannotUndoAFinishOrClearASnooze() = runTest {
         val db = newDatabase()
         val items = RoomItemRepository(db, EventLog.NONE)
-        val save = SaveItemUseCase(items, RoomProductHistoryRepository(db.productDao()), TestTime.clock)
+        val save = SaveItemUseCase(items, TestTime.clock)
         val id = items.upsert(TestData.item(category = null, location = null))
         val draft = items.getActiveItems().single()
         items.snoozeReminders(listOf(id), TestTime.today.plusDays(7))
@@ -93,7 +95,7 @@ class RoomRepositoriesTest {
         val db = newDatabase()
         val items = RoomItemRepository(db, EventLog.NONE)
         val history = RoomProductHistoryRepository(db.productDao())
-        val save = SaveItemUseCase(items, history, TestTime.clock)
+        val save = SaveItemUseCase(items, TestTime.clock)
         val id = items.upsert(TestData.item(category = null, location = null))
         val draft = items.getActiveItems().single()
         val changed = draft.copy(barcode = "12345678")
@@ -109,7 +111,7 @@ class RoomRepositoriesTest {
     fun onlyTheFirstEditOfTheSameSnapshotCanAddPackages() = runTest {
         val db = newDatabase()
         val items = RoomItemRepository(db, EventLog.NONE)
-        val save = SaveItemUseCase(items, RoomProductHistoryRepository(db.productDao()), TestTime.clock)
+        val save = SaveItemUseCase(items, TestTime.clock)
         val id = items.upsert(TestData.item(category = null, location = null))
         val draft = items.getActiveItems().single()
         val extra = listOf(AdditionalDate(TestTime.today.plusDays(1), 2.0))
@@ -120,27 +122,30 @@ class RoomRepositoriesTest {
 
     @Test
     fun severalItemsAreSavedTogetherOrNotAtAll() = runTest {
-        val items = RoomItemRepository(newDatabase(), EventLog.NONE)
+        val db = newDatabase()
+        val items = RoomItemRepository(db, EventLog.NONE)
+        val milk = TestData.item(name = "Milk", category = null, location = null)
+        val id = items.save(null, milk, listOf(milk.copy(expiryDate = TestTime.today)), null)
+        val rows = items.getActiveItems()
+        assertTrue(rows.any { it.id == id })
+        assertEquals(2, rows.map { it.id }.distinct().size)
 
-        val ids = items.upsertAll(
-            listOf(
-                TestData.item(name = "Milk", expiresInDays = 2, category = null, location = null),
-                TestData.item(name = "Milk", expiresInDays = 9, category = null, location = null),
-            ),
-        )
-        assertEquals(2, ids.toSet().size)
-
-        // The second item points at a category that doesn't exist, so the first one isn't kept either.
+        // A stale label on a later package must roll back the primary insert.
         val missingCategory = Category(id = 999, name = "Gone", emoji = "❓")
-        assertFailsWith<Exception> {
-            items.upsertAll(
-                listOf(
-                    TestData.item(name = "Bread", category = null, location = null),
-                    TestData.item(name = "Cheese", category = missingCategory, location = null),
-                ),
-            )
+        val bread = milk.copy(name = "Bread")
+        assertFailsWith<IOException> {
+            items.save(null, bread, listOf(bread.copy(category = missingCategory)), null)
         }
-        assertEquals(listOf("Milk", "Milk"), items.getActiveItems().map { it.name })
+        assertEquals(rows, items.getActiveItems())
+
+        // Force the last write to fail, after all packages have been inserted.
+        db.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER fail_product BEFORE INSERT ON products BEGIN SELECT RAISE(ABORT, 'test'); END",
+        )
+        val save = SaveItemUseCase(items, TestTime.clock)
+        assertFailsWith<IOException> { save(bread.copy(barcode = "123")) }
+        assertEquals(rows, items.getActiveItems())
+        assertNull(db.productDao().find("123"))
     }
 
     @Test
@@ -171,7 +176,7 @@ class RoomRepositoriesTest {
         val items = RoomItemRepository(db, EventLog.NONE)
         val shopping = RoomShoppingRepository(db, EventLog.NONE)
         val products = RoomProductHistoryRepository(db.productDao())
-        val putAway = PutAwayUseCase(SaveItemUseCase(items, products, TestTime.clock), shopping)
+        val putAway = PutAwayUseCase(SaveItemUseCase(items, TestTime.clock), shopping)
         val listId = shopping.createList("Cart", TestTime.now)
         for (name in listOf("Tea", "Coffee")) {
             shopping.upsertItem(
@@ -182,7 +187,7 @@ class RoomRepositoriesTest {
         val drafts = shopping.getItems(listId).map { PutAwayDraft(it, TestTime.today, null) }
         // Simulate the selected storage location being deleted after the form opened.
         val stale = drafts.last().copy(location = TestData.fridge)
-        assertFailsWith<SQLiteException> { putAway(listOf(drafts.first(), stale)) }
+        assertFailsWith<IOException> { putAway(listOf(drafts.first(), stale)) }
         assertTrue(items.getActiveItems().isEmpty())
         assertEquals(null, products.find(drafts.first().bought.name))
         assertEquals(2, shopping.getItems(listId).size)
@@ -378,8 +383,13 @@ class RoomRepositoriesTest {
         )
         val finishedId = sourceItems.upsert(TestData.item(name = "Spinach", category = null, location = null))
         sourceItems.updateStatus(finishedId, ItemStatus.WASTED, TestTime.today)
-        RoomProductHistoryRepository(source.productDao()).remember(
-            ProductInfo(barcode = "123", name = "Milk", categoryId = categoryId, source = ProductSource.HISTORY),
+        source.productDao().upsert(
+            ProductInfo(
+                barcode = "123",
+                name = "Milk",
+                categoryId = categoryId,
+                source = ProductSource.HISTORY,
+            ).asEntity(),
         )
         val sourceShopping = RoomShoppingRepository(source, EventLog.NONE)
         val groceries = sourceShopping.createList("Groceries", TestTime.now)

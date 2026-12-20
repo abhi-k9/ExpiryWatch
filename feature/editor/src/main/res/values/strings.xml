@@ -85,5 +85,6 @@
     <string name="feature_editor_add_to_shopping_list">Add to shopping list</string>
     <!-- E.g. "Added Milk to Groceries". -->
     <string name="feature_editor_added_to_list">Added %1$s to %2$s</string>
+    <string name="feature_editor_save_failed">Couldn\'t save this item. Your edits are still here. Check your storage and try again.</string>
     <string name="feature_editor_conflict">Item changed or removed. Your edits are unsaved. Copy them before closing.</string>
 </resources>

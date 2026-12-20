@@ -4,6 +4,7 @@ import io.github.abhik9.expirywatch.core.domain.repository.ItemRepository
 import io.github.abhik9.expirywatch.core.model.CustomGroup
 import io.github.abhik9.expirywatch.core.model.Item
 import io.github.abhik9.expirywatch.core.model.ItemStatus
+import io.github.abhik9.expirywatch.core.model.ProductInfo
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,14 +50,24 @@ class FakeItemRepository(
         return id
     }
 
-    override suspend fun upsertAll(items: List<Item>): List<Long> = items.map { upsert(it) }
+    val history = FakeProductHistoryRepository()
+    var saveFailure: java.io.IOException? = null
 
-    override suspend fun updateIfUnchanged(original: Item, updated: Item, additional: List<Item>): Boolean {
+    override suspend fun save(
+        original: Item?,
+        item: Item,
+        additional: List<Item>,
+        product: ProductInfo?,
+    ): Long? {
+        saveFailure?.let { throw it }
         // Publish the whole batch in one emission, just as a Room transaction would.
         val snapshot = items.value
-        if (snapshot[original.id] != original) return false
-        val changes = additional.map { it.copy(id = nextId++) } + updated
-        return items.compareAndSet(snapshot, snapshot + changes.associateBy { it.id })
+        if (original != null && snapshot[original.id] != original) return null
+        val id = if (original == null) nextId++ else item.id
+        val changes = listOf(item.copy(id = id)) + additional.map { it.copy(id = nextId++) }
+        if (!items.compareAndSet(snapshot, snapshot + changes.associateBy { it.id })) return null
+        if (product != null) history.remember(product)
+        return id
     }
 
     override suspend fun updateStatus(id: Long, status: ItemStatus, finishedDate: LocalDate?): Boolean {
