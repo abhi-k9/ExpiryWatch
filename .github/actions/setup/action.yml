@@ -1,5 +1,9 @@
 name: Set up the build
 description: Installs the JDK and Gradle with CI-specific settings.
+inputs:
+  cache-read-only:
+    description: Allow only cache restores by default, including for signed releases.
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -14,5 +18,4 @@ runs:
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
-        # Keeps the post-job log short, so build failures are easy to find at its end.
-        cache-cleanup: never
+        cache-read-only: ${{ inputs.cache-read-only }}

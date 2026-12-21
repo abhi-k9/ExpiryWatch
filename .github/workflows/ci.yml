@@ -1,9 +1,7 @@
 name: CI
 
-# One job checks formatting, runs the unit tests, lints and builds the release APKs, so the
-# project is set up and compiled once per run rather than once per check. Changes to
-# documentation alone don't run it, and neither does a commit that already passed, as when main
-# is fast-forwarded to a branch that was checked.
+# Keep the debug graph (tests, schema and lint) together. The release graph can run
+# independently, but both flavors share one runner so they compile common modules once.
 on:
   push:
     branches: [ main ]
@@ -18,96 +16,68 @@ concurrency:
 
 permissions:
   contents: read
-  # To look up earlier runs of the same commit.
-  actions: read
 
 jobs:
   gate:
-    name: Decide whether to check
+    name: Check for a previously tested commit
+    # Only pushes to main can reuse a result. PRs and manual runs need no runner here.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
     outputs:
       check: ${{ steps.decide.outputs.check }}
     steps:
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
         run: |
-          check=true
-          # A fast-forward keeps the pull request's tested commit on main.
-          if [ "$EVENT" = push ]; then
-            runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"
-            passed=$(gh api "$runs?head_sha=$GITHUB_SHA&status=success" --jq '.total_count' || echo 0)
-            if [ "$passed" -gt 0 ]; then
-              echo "::notice::$GITHUB_SHA already passed CI on another branch."
-              check=false
-            fi
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"
+          # If the lookup fails, run all checks.
+          passed=$(gh api "$runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count' || echo 0)
+          if [ "$passed" -gt 0 ]; then
+            echo "::notice::$GITHUB_SHA already passed CI on another branch."
+            echo "check=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "check=true" >> "$GITHUB_OUTPUT"
           fi
-          echo "check=$check" >> "$GITHUB_OUTPUT"
 
   check:
-    name: Check and build
+    name: Format, test and lint
     needs: gate
-    if: needs.gate.outputs.check == 'true'
+    # A skipped dependency normally skips its dependents too. Allow the two jobs to
+    # start immediately on PRs and manual runs, but still honor workflow cancellation.
+    if: &should-check ${{ !cancelled() && (github.event_name != 'push' || needs.gate.outputs.check == 'true') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
-      - name: Check formatting
-        run: ./gradlew spotlessCheck
-      - name: Unit tests
+      - &setup
+        uses: ./.github/actions/setup
+        with:
+          # GitHub scopes writes to this branch or PR. Forks only read the base cache.
+          cache-read-only: >-
+            ${{ github.ref_type == 'tag' ||
+                (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
+      - name: Check formatting, run unit tests and lint both flavors
         run: >-
-          ./gradlew --continue
+          ./gradlew --continue spotlessCheck
           :core:model:test :core:common:test :core:domain:test :core:network:test
           testDebugUnitTest testPlayDebugUnitTest testFossDebugUnitTest
+          :core:database:kspDebugKotlin :app:lintPlayDebug :app:lintFossDebug
       - name: Check that the Room schema is committed
         run: |
-          ./gradlew :core:database:kspDebugKotlin
-          if [ -n "$(git status --porcelain core/database/schemas)" ]; then
+          changes=$(git status --porcelain -- core/database/schemas)
+          if [ -n "$changes" ]; then
             echo "::error::The Room schema changed. Commit the files below."
-            git status --porcelain core/database/schemas
-            find core/database/schemas -name '*.json' -print -exec cat {} \;
+            echo "$changes"
+            git diff -- core/database/schemas
             exit 1
           fi
-      - name: Lint both flavors
-        run: ./gradlew --continue :app:lintPlayDebug :app:lintFossDebug
-      # CI exercises shrinking and packaging with the disposable debug key.
-      # Only the Release workflow receives signing credentials.
-      - name: Build release APKs of both flavors
-        run: ./gradlew --continue assemblePlayRelease assembleFossRelease
-      - name: Check that R8 kept ML Kit's components
-        run: |
-          # ML Kit finds its components by class name in manifest metadata and creates them by
-          # reflection, so R8 must keep each of them, with its constructor, under its own name.
-          manifest=$(find app/build/intermediates -path '*merged_manifest*playRelease*' -name AndroidManifest.xml | head -1)
-          registrars=$(grep -o 'com\.google\.firebase\.components:[A-Za-z0-9_.$]*' "$manifest" | cut -d: -f2 | sort -u)
-          if [ -z "$registrars" ]; then
-            echo "::error::No ML Kit components found in $manifest"
-            exit 1
-          fi
-          apk=$(find app/build/outputs/apk/play/release -name '*.apk' | head -1)
-          methods=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages --defined-only "$apk")
-          status=0
-          for registrar in $registrars; do
-            if grep -F "$registrar" <<< "$methods" | grep -qF '<init>()'; then
-              echo "Kept: $registrar"
-            else
-              echo "::error::R8 removed or renamed $registrar or its constructor."
-              status=1
-            fi
-            grep -F "$registrar" <<< "$methods" || true
-          done
-          exit $status
-      - name: Upload APKs
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: apks
-          path: app/build/outputs/apk/**/*.apk
-          retention-days: 7
       - name: Upload test and lint reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -116,4 +86,51 @@ jobs:
           path: |
             **/build/reports/tests
             app/build/reports/lint-results-*
+          retention-days: 7
+
+  build:
+    name: Build and verify release APKs
+    needs: gate
+    if: *should-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *setup
+      # CI uses a disposable debug key. Only the Release workflow receives signing credentials.
+      - name: Build release APKs of both flavors
+        run: ./gradlew --continue :app:assemblePlayRelease :app:assembleFossRelease
+      - name: Check that R8 kept ML Kit's components
+        shell: bash
+        run: |
+          # ML Kit finds its components by class name in manifest metadata and creates them by
+          # reflection, so R8 must keep each of them, with its constructor, under its own name.
+          manifest=$(find app/build/intermediates -path '*merged_manifest*playRelease*' -name AndroidManifest.xml -print -quit)
+          if ! registrars=$(grep -oE 'com\.google\.firebase\.components:[A-Za-z0-9_.$]+' "$manifest" | cut -d: -f2 | sort -u); then
+            echo "::error::No ML Kit components found in $manifest"
+            exit 1
+          fi
+          apk=$(find app/build/outputs/apk/play/release -name '*.apk' -print -quit)
+          # Keep just the classes that define a no-argument constructor. Avoid storing
+          # and repeatedly searching the entire DEX method list in the shell.
+          constructors=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" dex packages --defined-only "$apk" |
+            awk '$1 == "M" && $NF == "<init>()" { print $(NF - 1) }')
+          status=0
+          for registrar in $registrars; do
+            if grep -Fxq "$registrar" <<< "$constructors"; then
+              echo "Kept: $registrar"
+            else
+              echo "::error::R8 removed or renamed $registrar or its constructor."
+              status=1
+            fi
+          done
+          exit $status
+      - name: Upload APKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apks
+          path: app/build/outputs/apk/**/*.apk
+          # The APKs are already compressed ZIP archives.
+          compression-level: 0
+          if-no-files-found: error
           retention-days: 7

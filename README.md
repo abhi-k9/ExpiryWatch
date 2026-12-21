@@ -150,9 +150,15 @@ JVM tests cover shared rules. Robolectric runs the Android tests, including Room
 and Compose interactions. The Android 17 test runtime requires JDK 21. Its SDK setting is shared
 in [test resources](build-logic/test-resources).
 Use the [integration checklist](CONTRIBUTING.md#stabilization-checklist) before publishing.
-[CI](.github/workflows/ci.yml) also checks the committed schemas and both minified release APKs.
-It runs for code changes in pull requests and on `main`, or by manual dispatch. A tested commit
-fast-forwarded to `main` can skip the build.
+
+[CI](.github/workflows/ci.yml) runs for code changes in pull requests and on `main`, or by
+manual dispatch. One job runs formatting, tests, Room schema generation and lint in a single
+Gradle invocation. A second job builds both minified APKs in parallel with those checks and
+checks that R8 kept the ML Kit component classes and their constructors. Both jobs must
+pass. A fast-forward to `main` skips both when the same commit already passed.
+
+Repeat runs on the same branch or pull request can reuse Gradle's cache. GitHub also shares
+caches from `main` with other branches. Fork pull requests and signed releases only read caches.
 
 ## Backup file format
 
