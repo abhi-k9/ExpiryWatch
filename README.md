@@ -147,7 +147,8 @@ See the [release instructions](RELEASING.md) and [changelog](CHANGELOG.md).
 ```
 
 JVM tests cover shared rules. Robolectric runs the Android tests, including Room migrations
-and Compose interactions. Its SDK setting is shared in [test resources](build-logic/test-resources).
+and Compose interactions. The Android 17 test runtime requires JDK 21. Its SDK setting is shared
+in [test resources](build-logic/test-resources).
 Use the [integration checklist](CONTRIBUTING.md#stabilization-checklist) before publishing.
 [CI](.github/workflows/ci.yml) also checks the committed schemas and both minified release APKs.
 It runs for code changes in pull requests and on `main`, or by manual dispatch. A tested commit
