@@ -3,10 +3,12 @@
 [Published APKs and releases](https://github.com/abhi-k9/ExpiryWatch/releases) ·
 [Earlier change notes](https://github.com/abhi-k9/ExpiryWatch/blob/v1.11.0/CHANGELOG.md)
 
-## Unreleased
+## 1.11.1 (2026-12-21)
 
 - Saving an item writes its packages and barcode history together. Storage errors leave the draft available to retry.
 - Repeated automatic backups on the same day keep separate copies. Restore rejects incomplete v2 files and out-of-range dates.
+- Pasting a shopping list saves all lines together. If the destination disappears or saving fails, the text stays available to retry.
+- Pickers distinguish lists and labels with the same name.
 - Inventory filters update with their matching rows. Items with large imported IDs keep separate notifications.
 - Product photos load only from approved HTTPS hosts. Diagnostic exports omit barcode values, document paths and raw errors. The upgrade removes old-format diagnostic logs.
 
