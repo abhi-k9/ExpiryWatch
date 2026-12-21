@@ -13,5 +13,9 @@
     <init>();
 }
 
+# Guava uses this CLASS-retained field marker for Objective-C translation only.
+# Android never reads it. Keep missing-class checks enabled for all other types.
+-dontwarn com.google.j2objc.annotations.RetainedWith
+
 # Repackage into a single package to shrink the APK a little more.
 -repackageclasses
